@@ -272,10 +272,12 @@ def aged(db: Database, side: str, on: Optional[date] = None) -> list[dict]:
             late = (on - s2d(r["due_date"])).days
             row(r["contact_id"])["ages"][0 if late <= 0 else 1 if late <= 30 else 2 if late <= 60 else 3 if late <= 90 else 4] \
                 += r["balance"]
-    for p in db.q("SELECT id, contact_id FROM biz_payments WHERE side=?", (side,)):
-        left = docs.payment_left(db, p["id"])
-        if left:
-            row(p["contact_id"])["credit"] += left
+    for p in db.q("SELECT p.contact_id, sum(p.amount - coalesce(a.used, 0)) unused FROM biz_payments p LEFT JOIN "
+                  "(SELECT payment_id, sum(CASE WHEN credit_id IS NULL THEN amount ELSE -amount END) used FROM biz_allocations "
+                  "WHERE payment_id IS NOT NULL GROUP BY payment_id) a ON a.payment_id = p.id WHERE p.side=? "
+                  "GROUP BY p.contact_id", (side,)):                  # what payments have not settled yet, per contact
+        if p["unused"]:
+            row(p["contact_id"])["credit"] += p["unused"]
     for r in out.values():
         r["total"] = sum(r["ages"]) - r["credit"]
     return sorted((r for r in out.values() if any(r["ages"]) or r["credit"]), key=lambda r: -r["total"])
@@ -332,7 +334,21 @@ def months(db: Database, n: int = 6, today: Optional[date] = None) -> list[tuple
 # ---------------------------------------------------------------- the check of the books
 def problems(db: Database) -> list[str]:
     """What cannot happen on one device but can after two devices worked offline and synced. Rows that arrive by sync are
-    never refused (the devices would then differ for good), so they are checked here instead."""
+    never refused (the devices would then differ for good), so they are checked here instead.
+
+    The answer is kept until the database changes (sync writes through the same connection), so the dashboard can ask
+    on every refresh."""
+    from .. import i18n
+    key = (db.conn.total_changes, i18n.lang())
+    cached = getattr(db, "_problems", None)
+    if cached and cached[0] == key:
+        return list(cached[1])
+    out = _problems(db)
+    db._problems = (key, out)
+    return list(out)
+
+
+def _problems(db: Database) -> list[str]:
     out = []
     for r in db.q("SELECT number, count(*) n FROM biz_docs WHERE number<>'' AND kind IN ('invoice','credit') "
                   "AND status='issued' GROUP BY kind, number HAVING n>1"):

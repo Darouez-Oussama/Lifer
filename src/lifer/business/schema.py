@@ -431,8 +431,9 @@ VIEWS = {
     "biz_balances": """
         SELECT d.id AS doc_id, d.kind AS kind, d.contact_id AS contact_id, d.number AS number, d.date AS date,
                coalesce(d.due_date, d.date) AS due_date, d.total AS total,
-               d.total - coalesce((SELECT sum(a.amount) FROM biz_allocations a
-                   WHERE CASE WHEN d.kind IN ('invoice','bill') THEN a.doc_id ELSE a.credit_id END = d.id), 0) AS balance
+               d.total - CASE WHEN d.kind IN ('invoice','bill')
+                   THEN coalesce((SELECT sum(a.amount) FROM biz_allocations a WHERE a.doc_id = d.id), 0)
+                   ELSE coalesce((SELECT sum(a.amount) FROM biz_allocations a WHERE a.credit_id = d.id), 0) END AS balance
           FROM biz_docs d WHERE d.status = 'issued' AND d.kind IN ('invoice','credit','bill','refund')""",
     # the books: one row per movement on a ledger account, debit > 0, credit < 0
     "biz_journal": """

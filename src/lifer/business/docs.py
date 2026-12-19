@@ -458,7 +458,9 @@ STATE_NAMES = {"draft": N_("Draft"), "sent": N_("Sent"), "accepted": N_("Accepte
 
 def listing(db: Database, *kinds: str, contact_id: Optional[int] = None, query: str = "") -> list[Row]:
     from ..search import _fold
-    sql = ("SELECT d.*, b.balance AS balance, c.name AS live FROM biz_docs d LEFT JOIN biz_balances b ON b.doc_id=d.id "
+    sql = ("SELECT d.id, d.kind, d.status, d.number, d.date, d.due_date, d.total, d.ref, b.balance AS balance, "
+           "coalesce(nullif(json_extract(d.contact, '$.name'), ''), c.name) AS name "
+           "FROM biz_docs d LEFT JOIN biz_balances b ON b.doc_id=d.id "
            f"LEFT JOIN biz_contacts c ON c.id=d.contact_id WHERE d.kind IN ({','.join('?' * len(kinds))})")
     params: list = list(kinds)
     if contact_id:
@@ -466,8 +468,7 @@ def listing(db: Database, *kinds: str, contact_id: Optional[int] = None, query: 
         params.append(contact_id)
     out = []
     for r in db.q(sql + " ORDER BY d.status='draft' DESC, d.date DESC, d.id DESC", params):
-        name = json.loads(r["contact"] or "{}").get("name") or r["live"] or _("No contact")
-        out.append(Row(r["id"], r["kind"], r["status"], r["number"], r["date"], r["due_date"], name, r["total"],
+        out.append(Row(r["id"], r["kind"], r["status"], r["number"], r["date"], r["due_date"], r["name"] or _("No contact"), r["total"],
                        r["balance"], r["ref"]))
     words = _fold(query).split()
     return [r for r in out if all(w in _fold(f"{r.number} {r.contact} {r.ref}") for w in words)]
