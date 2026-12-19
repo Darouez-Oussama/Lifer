@@ -101,7 +101,7 @@ def leave_form(app, row=None) -> None:
     emp = dropdown(P, _("Employee"), [(str(e["id"]), e["name"]) for e in who], str(row["employee_id"] if row else who[0]["id"]))
     type_ = dropdown(P, _("Type"), [(k, _(n)) for k, n in hr.LEAVE_NAMES.items()], row["type"] if row else "paid")
     state = dropdown(P, _("Decision"), [(k, _(n)) for k, n in hr.LEAVE_STATES.items()], row["status"] if row else "approved")
-    days = number(P, _("Working days taken"), days_text(row["half_days"] if row else 2 * hr.workdays(st["a"], st["b"])))
+    days = number(P, _("Working days taken"), days_text(row["half_days"] if row else 2 * hr.workdays(st["a"], st["b"], core.workdays_set(db))))
     note = field(P, _("Note"), row["note"] if row else "")
     ends = ft.Row(spacing=10)
 
@@ -110,7 +110,7 @@ def leave_form(app, row=None) -> None:
 
     def moved(_d):
         st["b"] = max(st["a"], st["b"])
-        days.value = days_text(2 * hr.workdays(st["a"], st["b"]))
+        days.value = days_text(2 * hr.workdays(st["a"], st["b"], core.workdays_set(db)))
         dates()
         app.update()
     dates()
@@ -336,6 +336,31 @@ def rule_form(app, row=None) -> None:
         icon=ft.Icons.RULE_ROUNDED, width=460)
 
 
+def week_card(app) -> ft.Control:
+    """The days people work: payroll for part of a month, unpaid leave and the length of a leave count them."""
+    P, db = app.P, app.db
+    on = core.workdays_set(db)
+    monday = date(2024, 1, 1)
+
+    def flip(day: int):
+        def h(e):
+            attempt(app, lambda: core.set_workdays(db, on ^ {day}))
+        return h
+
+    def quick(e):
+        attempt(app, lambda: core.set_workdays(db, core.WEEKS[e.control.data]))
+    chips = [ft.Chip(label=ft.Text(dt(monday + timedelta(days=i), "%a"), size=12.5), selected=i in on, on_select=flip(i),
+                     selected_color=P.accent2) for i in range(7)]
+    presets = [ghost_btn(P, label, quick) for label in (_("Monday to Friday"), _("Sunday to Thursday"), _("Monday to Saturday"))]
+    for b, key in zip(presets, core.WEEKS):
+        b.data = key
+    return card(P, ft.Column([section(P, _("Working week")),
+                              muted(P, _("Payroll for part of a month, unpaid leave and the length of a leave count these days."),
+                                    12.5),
+                              ft.Row(chips, spacing=6, wrap=True, run_spacing=6),
+                              ft.Row(presets, spacing=8, wrap=True)], spacing=8), hover=False)
+
+
 def rules(app) -> list[ft.Control]:
     P, db = app.P, app.db
     cur = core.currency(db)
@@ -354,7 +379,8 @@ def rules(app) -> list[ft.Control]:
     def group(side, title, text):
         return card(P, ft.Column([section(P, title), muted(P, text, 12.5)] + [one(r) for r in rows if r["side"] == side],
                                  spacing=4), hover=False)
-    return [group("deduction", _("Taken from the salary"), _("Social security, income tax, insurance: the employee receives less.")),
+    return [week_card(app),
+            group("deduction", _("Taken from the salary"), _("Social security, income tax, insurance: the employee receives less.")),
             group("employer", _("Paid by the business on top"), _("Employer contributions: they add to the cost of the salary.")),
             muted(P, _("Lifer applies the percentages and amounts you set here. It doesn't know your country's payroll rules, so "
                        "check them with your accountant."), 12.5)]

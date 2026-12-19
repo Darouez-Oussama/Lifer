@@ -59,9 +59,13 @@ def remove_employee(db: Database, employee_id: int) -> None:
 
 
 # ---------------------------------------------------------------- leave
-def workdays(start: date, end: date) -> int:
-    """Monday to Friday days between two dates, both included."""
-    return sum(1 for i in range((end - start).days + 1) if (start + timedelta(days=i)).weekday() < 5)
+MON_FRI = frozenset(range(5))
+
+
+def workdays(start: date, end: date, days: frozenset[int] = MON_FRI) -> int:
+    """Working days between two dates, both included. `days`: the weekdays people work (Monday = 0), from
+    `core.workdays_set`."""
+    return sum(1 for i in range((end - start).days + 1) if (start + timedelta(days=i)).weekday() in days)
 
 
 def save_leave(db: Database, employee_id: int, type_: str, start: date, end: date, half_days: Optional[int] = None,
@@ -71,7 +75,7 @@ def save_leave(db: Database, employee_id: int, type_: str, start: date, end: dat
     if end < start:
         raise ValueError(_("The last day is before the first day."))
     most = 2 * ((end - start).days + 1)
-    half_days = 2 * workdays(start, end) if half_days is None else half_days
+    half_days = 2 * workdays(start, end, core.workdays_set(db)) if half_days is None else half_days
     if not 0 < half_days <= most:
         raise ValueError(_("The number of days doesn't fit these dates."))
     if status != "refused" and db.scalar(
@@ -92,21 +96,22 @@ def leaves(db: Database, employee_id: Optional[int] = None) -> list:
                 (employee_id,) if employee_id else ())
 
 
-def _part(lv, start: date, end: date) -> Fraction:
+def _part(lv, start: date, end: date, days: frozenset[int] = MON_FRI) -> Fraction:
     """Half days of a leave that fall between two dates."""
     a, b = s2d(lv["start_date"]), s2d(lv["end_date"])
     lo, hi = max(a, start), min(b, end)
     if lo > hi:
         return Fraction(0)
-    every = workdays(a, b)
+    every = workdays(a, b, days)
     if not every:
         return Fraction(lv["half_days"] * ((hi - lo).days + 1), (b - a).days + 1)
-    return Fraction(lv["half_days"] * workdays(lo, hi), every)
+    return Fraction(lv["half_days"] * workdays(lo, hi, days), every)
 
 
 def leave_left(db: Database, emp, year: int) -> int:
     """Half days of paid leave left in a year, with the days won as rewards."""
-    used = sum((_part(lv, date(year, 1, 1), date(year, 12, 31)) for lv in leaves(db, emp["id"])
+    week = core.workdays_set(db)
+    used = sum((_part(lv, date(year, 1, 1), date(year, 12, 31), week) for lv in leaves(db, emp["id"])
                 if lv["type"] == "paid" and lv["status"] == "approved"), Fraction(0))
     return emp["leave_days"] + work.extra_leave(db, emp["id"], year) - rnd(used)
 
@@ -139,9 +144,10 @@ def month_bounds(month: str) -> tuple[date, date]:
 def _slip(db: Database, emp, month: str, bonus: int = 0) -> dict:
     first, last = month_bounds(month)
     start, end = max(first, s2d(emp["start_date"])), min(last, s2d(emp["end_date"]) or last)
-    days = workdays(first, last)
-    salary = rnd(Fraction(emp["salary"] * workdays(start, end), days))        # joined or left during the month
-    off = sum((_part(lv, start, end) for lv in leaves(db, emp["id"]) if lv["type"] == "unpaid" and lv["status"] == "approved"),
+    week = core.workdays_set(db)
+    days = workdays(first, last, week)
+    salary = rnd(Fraction(emp["salary"] * workdays(start, end, week), days))  # joined or left during the month
+    off = sum((_part(lv, start, end, week) for lv in leaves(db, emp["id"]) if lv["type"] == "unpaid" and lv["status"] == "approved"),
               Fraction(0))
     absence = min(salary, rnd(Fraction(emp["salary"]) * off / (2 * days)))
     gross = salary + bonus - absence

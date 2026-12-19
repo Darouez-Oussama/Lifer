@@ -16,7 +16,10 @@ DEFAULTS = {
     "biz_currency": "EUR", "biz_decimals": "2", "biz_terms": "30", "biz_footer": "", "biz_ready": "0",
     "biz_prefix_quote": "Q", "biz_prefix_invoice": "INV", "biz_prefix_credit": "CN", "biz_prefix_order": "PO",
     "biz_prefix_bill": "BILL", "biz_prefix_refund": "SR",
+    "biz_workdays": "0,1,2,3,4",      # days of the week people work (Monday = 0): payroll and leave count them
 }
+# Quick choices for the working week (Monday = 0 … Sunday = 6).
+WEEKS = {"mon_fri": (0, 1, 2, 3, 4), "sun_thu": (6, 0, 1, 2, 3), "mon_sat": (0, 1, 2, 3, 4, 5)}
 
 
 def get(db: Database, key: str) -> str:
@@ -27,6 +30,22 @@ def put(db: Database, key: str, value) -> None:
     if key not in DEFAULTS:
         raise KeyError(key)
     db.set_setting(key, value)
+
+
+def workdays_set(db: Database) -> frozenset[int]:
+    """The working days of the week (Monday = 0). Never empty."""
+    try:
+        days = frozenset(int(x) for x in get(db, "biz_workdays").split(",") if x.strip())
+    except ValueError:
+        days = frozenset()
+    return days if days and days <= set(range(7)) else frozenset(WEEKS["mon_fri"])
+
+
+def set_workdays(db: Database, days) -> None:
+    days = sorted(set(int(d) for d in days))
+    if not days or not set(days) <= set(range(7)):
+        raise ValueError(_("Choose at least one working day."))
+    put(db, "biz_workdays", ",".join(map(str, days)))
 
 
 def currency(db: Database) -> Currency:

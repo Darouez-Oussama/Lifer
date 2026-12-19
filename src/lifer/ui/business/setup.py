@@ -42,6 +42,8 @@ def maybe_setup(app) -> None:
     tax_name = field(P, _("Usual tax (VAT…)"), "")
     tax_rate = number(P, _("Rate in %"), "")
     bank = ft.Checkbox(label=_("I also use a bank account"), value=True)
+    week = dropdown(P, _("Working week"), [("mon_fri", _("Monday to Friday")), ("sun_thu", _("Sunday to Thursday")),
+                                          ("mon_sat", _("Monday to Saturday"))], "mon_fri")
 
     def save():
         rate = None
@@ -51,6 +53,7 @@ def maybe_setup(app) -> None:
             raise ValueError(_("Give it a name."))
         core.set_currency(db, code.value, int(dec.value))
         core.put(db, "biz_name", name.value.strip())
+        core.set_workdays(db, core.WEEKS[week.value or "mon_fri"])
         if rate is not None and not core.taxes(db, active=False):
             core.save_tax(db, (tax_name.value or "").strip() or _("Tax {0}", money.fmt_rate(rate)), rate)
         if not core.cash_accounts(db, active=False):
@@ -67,7 +70,7 @@ def maybe_setup(app) -> None:
 
     form(app, _("Set up your business"), [
         muted(P, _("You can change all of this later in Settings. Only the currency stays once amounts are recorded."), 13),
-        name, pair(code, dec), pair(tax_name, tax_rate), bank], save, ok=_("Start"), icon=ft.Icons.STOREFRONT_ROUNDED,
+        name, pair(code, dec), pair(tax_name, tax_rate), week, bank], save, ok=_("Start"), icon=ft.Icons.STOREFRONT_ROUNDED,
         extra=[ft.TextButton(_("I already use the cloud"), icon=ft.Icons.CLOUD_DOWNLOAD_ROUNDED, on_click=have_cloud)])
 
 

@@ -302,6 +302,37 @@ def test_credit_notes(shop):
     assert docs.listing(db, "invoice")[0].state == "paid" and balance(db, core.BAD_DEBTS) == 43000
 
 
+def test_a_price_only_credit_moves_no_goods(shop):
+    db = shop
+    make(db, "bill", db.sup, (db.lamp, 10, 40_00_00))
+    inv = make(db, "invoice", db.ann, (db.lamp, 2, None))                         # stock 8, goods cost 80.00
+    before = (core.item(db, db.lamp)["on_hand"], core.item(db, db.lamp)["stock_value"], balance(db, core.COST_OF_SALES))
+    cn = docs.convert(db, inv)
+    rows = [{**docs.line_dict(r), "price": r["price"] // 10, "restock": 0} for r in docs.lines(db, cn)]
+    docs.save_draft(db, "credit", rows, doc_id=cn, contact_id=db.ann)
+    docs.issue(db, cn)                                                            # 10 % off, the customer keeps the lamps
+    assert (core.item(db, db.lamp)["on_hand"], core.item(db, db.lamp)["stock_value"],
+            balance(db, core.COST_OF_SALES)) == before
+    assert balance(db, core.SALES) == -(200_00 - 20_00) and docs.lines(db, cn)[0]["stocked"] == 0
+
+
+def test_restock_switch_for_returns_and_refunds(shop):
+    db = shop
+    bill = make(db, "bill", db.sup, (db.lamp, 10, 40_00_00))
+    inv = make(db, "invoice", db.ann, (db.lamp, 4, None))
+    back = docs.save_draft(db, "credit", [{**docs.remaining(db, inv)[0], "qty": 1000}], contact_id=db.ann, source_id=inv)
+    docs.issue(db, back)                                                          # the default: the lamp comes back
+    assert core.item(db, db.lamp)["on_hand"] == 7000
+    lower = docs.save_draft(db, "refund", [{**docs.remaining(db, bill)[0], "qty": 7000, "price": 5_00_00, "restock": 0}],
+                            contact_id=db.sup, source_id=bill)
+    docs.issue(db, lower)                                                         # the supplier gives 5.00 back per lamp
+    assert core.item(db, db.lamp)["on_hand"] == 7000 and core.item(db, db.lamp)["stock_value"] == 28000
+    assert balance(db, core.STOCK_DIFF) == -3500 and docs.lines(db, lower)[0]["account"] == core.STOCK_DIFF
+    sent = docs.save_draft(db, "refund", [{**docs.remaining(db, bill)[0], "qty": 2000}], contact_id=db.sup, source_id=bill)
+    docs.issue(db, sent)                                                          # two lamps go back
+    assert core.item(db, db.lamp)["on_hand"] == 5000
+
+
 def test_stock_at_average_cost(shop):
     db = shop
     make(db, "bill", db.sup, (db.lamp, 10, 10_00_00))
@@ -347,6 +378,8 @@ def test_random_trading_keeps_the_books_balanced(shop):
             docs.pay(db, docs.side_of(kind), db.bank, left + r.choice((0, 500)), contact_id=who, docs={did: left})
         elif act < .5:
             back = docs.convert(db, did)
+            rows = [{**docs.line_dict(x), "restock": r.choice((0, 1))} for x in docs.lines(db, back)]
+            docs.save_draft(db, docs.NEXT[kind], rows, doc_id=back, contact_id=who)
             docs.issue(db, back)
             docs.use_credit(db, back, did, left)
         elif act < .6:
@@ -567,6 +600,24 @@ def test_leave(db):
     for bad in ((mon, mon - timedelta(days=1), None), (mon + timedelta(days=9), mon + timedelta(days=9), 3)):
         with pytest.raises(ValueError):
             hr.save_leave(db, e, "paid", *bad)
+
+
+def test_the_working_week_is_the_business_choice(db):
+    e = hr.save_employee(db, {"name": "Sami", "salary": 220000, "start_date": "2026-06-14"})   # a Sunday
+    weekend = (date(2026, 3, 7), date(2026, 3, 8))                                             # Saturday and Sunday
+    with pytest.raises(ValueError):
+        hr.save_leave(db, e, "paid", *weekend)                                    # Monday to Friday: no working day
+    assert hr.start_run(db, "2026-06") and hr.slips(db, hr.runs(db)[0]["id"])[0]["salary"] == 120000   # 12 of 22 days
+    hr.delete_run(db, hr.runs(db)[0]["id"])
+    core.set_workdays(db, core.WEEKS["sun_thu"])
+    assert core.workdays_set(db) == {6, 0, 1, 2, 3}
+    lid = hr.save_leave(db, e, "paid", *weekend)
+    assert hr.leaves(db, e)[0]["half_days"] == 2                                  # Sunday is a working day now
+    hr.delete_leave(db, lid)
+    rid = hr.start_run(db, "2026-06")
+    assert hr.slips(db, rid)[0]["salary"] == 130000                               # 13 of 22 days
+    with pytest.raises(ValueError):
+        core.set_workdays(db, [])
 
 
 def test_payroll(shop):

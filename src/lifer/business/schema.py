@@ -110,7 +110,8 @@ CREATE TABLE IF NOT EXISTS biz_doc_lines (
     net             INTEGER NOT NULL DEFAULT 0,
     tax             INTEGER NOT NULL DEFAULT 0,
     cost_total      INTEGER NOT NULL DEFAULT 0,   -- stock value moved, frozen when issued
-    source_line_id  INTEGER
+    source_line_id  INTEGER,
+    restock         INTEGER NOT NULL DEFAULT 1    -- credit note / supplier refund: 0 = only the price changes, no goods move
 );
 CREATE INDEX IF NOT EXISTS ix_biz_lines_doc ON biz_doc_lines(doc_id);
 CREATE INDEX IF NOT EXISTS ix_biz_lines_item ON biz_doc_lines(item_id);
@@ -358,6 +359,8 @@ TABLES = ["biz_accounts", "biz_contacts", "biz_taxes", "biz_items", "biz_docs", 
           "biz_stock_adjustments", "biz_entries", "biz_entry_lines", "biz_closings", "biz_cleared", "biz_devices",
           "biz_employees", "biz_leaves", "biz_pay_rules", "biz_payroll_runs", "biz_payslips",
           "biz_tasks", "biz_points", "biz_rewards", "biz_reward_claims"]
+# Columns added after a table was first made: (table, column, declaration). Never rename or drop one.
+ADDED_COLUMNS = [("biz_doc_lines", "restock", "INTEGER NOT NULL DEFAULT 1")]
 # Tables that hold the owner's own work (the others start with default rows).
 CONTENT_TABLES = ("biz_contacts", "biz_items", "biz_docs", "biz_payments", "biz_expenses", "biz_entries",
                   "biz_employees", "biz_tasks")

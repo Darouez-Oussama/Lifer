@@ -74,10 +74,10 @@ def list_body(app, kind: str) -> list[ft.Control]:
     host = ft.Container()
     texts = {QUOTE: _("Send a price first, then turn it into an invoice in one click."),
              INVOICE: _("Create an invoice, send the PDF and follow who has paid."),
-             CREDIT: _("Open an invoice and choose “Create a credit note” to correct it or take goods back."),
+             CREDIT: _("Open an invoice and choose “Create a credit note” to lower its price or take goods back."),
              ORDER: _("Write down what you order, then turn it into a bill when it arrives."),
              BILL: _("Record what suppliers charge you: it adds the goods to your stock."),
-             REFUND: _("Open a bill and choose “Record a refund” to send goods back or correct it.")}
+             REFUND: _("Open a bill and choose “Record a refund” to send goods back or record a lower price.")}
 
     def draw():
         rows = docs.listing(db, kind, query=app.state.get(f"q_{kind}", ""))
@@ -190,7 +190,7 @@ def editor(app, st: dict) -> ft.Control:
     def add_free():
         st["lines"].append(_typed({"item_id": None, "description": "", "qty": 1000, "unit": "", "price": 0, "discount": 0,
                                    "tax_ids": [t.id for t in core.taxes(db)[:1]], "source_line_id": None,
-                                   "account": core.OTHER_COSTS if kind in BUY_KINDS else ""}, cur))
+                                   "account": core.OTHER_COSTS if kind in BUY_KINDS else "", "restock": 1}, cur))
         redraw()
 
     def line_card(i: int, ln: dict) -> ft.Control:
@@ -214,6 +214,14 @@ def editor(app, st: dict) -> ft.Control:
                 ln["account"] = e.control.value
             rows.append(ft.Row([dropdown(P, _("What it is for"), accs, ln["account"] or core.OTHER_COSTS, pick_account,
                                          expand=True)]))
+        it = core.item(db, ln["item_id"]) if kind in (CREDIT, REFUND) and ln["item_id"] else None
+        if it is not None and it["stocked"]:
+            def restock(e):
+                ln["restock"] = int(bool(e.control.value))
+            rows.append(ft.Switch(
+                label=_("The goods come back into stock") if kind == CREDIT else _("The goods go back to the supplier"),
+                tooltip=_("Turn off when only the price changes and the goods stay where they are."),
+                value=bool(ln.get("restock", 1)), active_color=P.accent, on_change=restock))
         rows.append(ft.Row([ft.Container(tax_picker(app, ln["tax_ids"], recount), expand=True), box],
                            vertical_alignment=ft.CrossAxisAlignment.CENTER))
         return ft.Container(ft.Column(rows, spacing=8), padding=12, border_radius=12, border=ft.Border.all(1, P.border))
@@ -529,11 +537,13 @@ def viewer(app, doc_id: int) -> Optional[ft.Control]:
     for ln in docs.lines(db, doc_id):
         qty = f"{money.LTR}{money.fmt_qty(ln['qty'])} {ln['unit']}".strip()
         price = cur.fmt_price(ln["price"]) + (f"  −{money.fmt_rate(ln['discount'])}" if ln["discount"] else "")
+        desc = ft.Text(ln["description"], size=13, color=P.text)
+        if kind in (CREDIT, REFUND) and not ln["restock"]:
+            desc = ft.Column([desc, muted(P, _("Price only: no goods move"), 11.5)], spacing=1, tight=True)
         if app.mobile:
-            rows.append([ft.Column([ft.Text(ln["description"], size=13, color=P.text), muted(P, f"{qty} × {price}", 12)],
-                                   spacing=1, tight=True), cur.fmt(ln["net"], False)])
+            rows.append([ft.Column([desc, muted(P, f"{qty} × {price}", 12)], spacing=1, tight=True), cur.fmt(ln["net"], False)])
         else:
-            rows.append([ft.Text(ln["description"], size=13, color=P.text), qty, price, cur.fmt(ln["net"], False)])
+            rows.append([desc, qty, price, cur.fmt(ln["net"], False)])
     lines_ = table(P, [_("Description"), _("Net")] if app.mobile else
                    [_("Description"), _("Quantity"), _("Unit price"), _("Net")], rows, [None, 110] if app.mobile else
                    [None, 90, 150, 120]) if rows else muted(P, _("No lines yet."), 13)

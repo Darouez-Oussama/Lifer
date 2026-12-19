@@ -473,7 +473,11 @@ class Database:
         return [r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})").fetchall()]
 
     def _add_columns(self) -> None:
-        for table, col, decl in ADDED_COLUMNS:
+        added = list(ADDED_COLUMNS)
+        if self.business:
+            from .business.schema import ADDED_COLUMNS as biz_added
+            added += biz_added
+        for table, col, decl in added:
             if col not in self.cols(table):
                 self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
         self.conn.commit()

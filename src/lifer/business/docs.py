@@ -79,13 +79,14 @@ def line_from_item(db: Database, item_id: int, kind: str) -> dict:
     buying = kind in BUY_KINDS
     return {"item_id": item_id, "description": it["name"] + (f"\n{it['description']}" if it["description"] else ""),
             "qty": 1000, "unit": it["unit"], "price": it["cost"] if buying else it["price"], "discount": 0,
-            "tax_ids": core.ids(it["buy_tax_ids"] if buying else it["tax_ids"]), "source_line_id": None, "account": ""}
+            "tax_ids": core.ids(it["buy_tax_ids"] if buying else it["tax_ids"]), "source_line_id": None, "account": "",
+            "restock": 1}
 
 
 def line_dict(r) -> dict:
     return {"item_id": r["item_id"], "description": r["description"], "qty": r["qty"], "unit": r["unit"],
             "price": r["price"], "discount": r["discount"], "tax_ids": core.ids(r["tax_ids"]),
-            "source_line_id": r["source_line_id"], "account": r["account"]}
+            "source_line_id": r["source_line_id"], "account": r["account"], "restock": r["restock"]}
 
 
 def save_draft(db: Database, kind: str, rows: list[dict], *, doc_id: Optional[int] = None, contact_id: Optional[int] = None,
@@ -120,10 +121,10 @@ def save_draft(db: Database, kind: str, rows: list[dict], *, doc_id: Optional[in
                                tuple(head.values())).lastrowid
         for i, (r, ln) in enumerate(zip(rows, computed)):
             c.execute("INSERT INTO biz_doc_lines(doc_id,position,item_id,description,qty,unit,price,discount,tax_ids,"
-                      "account,net,tax,source_line_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      "account,net,tax,source_line_id,restock) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (doc_id, i, r.get("item_id"), r["description"].strip(), r["qty"], r.get("unit", ""), r["price"],
                        r.get("discount", 0), json.dumps(r.get("tax_ids", [])), r.get("account") or "", ln.net, ln.tax,
-                       r.get("source_line_id")))
+                       r.get("source_line_id"), int(bool(r.get("restock", 1)))))
     return doc_id
 
 
@@ -267,7 +268,8 @@ def issue(db: Database, doc_id: int) -> str:
         stock = _Stock(db)
         for r, ln in zip(rows, computed):
             it = core.item(db, r["item_id"])
-            stocked = int(bool(it and it["stocked"])) if kind in BOOKED else 0
+            price_only = kind in (CREDIT, REFUND) and not r["restock"]   # no goods come back or go back
+            stocked = int(bool(it and it["stocked"])) if kind in BOOKED and not price_only else 0
             cost = 0
             if stocked:
                 if kind == BILL:
@@ -280,6 +282,8 @@ def issue(db: Database, doc_id: int) -> str:
                     cost = stock.take(it, r["qty"])
             if side_of(kind) == "customer":
                 acc = r["account"] or (it["income_account"] if it else core.SALES)
+            elif price_only and it and it["stocked"]:
+                acc = core.STOCK_DIFF       # a lower price on goods already received: their cost goes down
             else:
                 acc = core.STOCK if stocked else r["account"] or (it["expense_account"] if it else core.OTHER_COSTS)
             c.execute("UPDATE biz_doc_lines SET account=?, stocked=?, net=?, tax=?, cost_total=? WHERE id=?",
@@ -352,7 +356,7 @@ def remaining(db: Database, doc_id: int) -> list[dict]:
     for r in lines(db, doc_id):
         left = r["qty"] - used_qty(db, r["id"])
         if left > 0:
-            out.append({**line_dict(r), "qty": left, "source_line_id": r["id"]})
+            out.append({**line_dict(r), "qty": left, "source_line_id": r["id"], "restock": 1})
     return out
 
 
