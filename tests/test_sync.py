@@ -9,9 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from hrana_mock import MockTurso  # noqa: E402
-from momentum import tasks, tracking  # noqa: E402
-from momentum.db import Database  # noqa: E402
-from momentum.sync import CloudError, CloudSync  # noqa: E402
+from lifer import tasks, tracking  # noqa: E402
+from lifer.db import Database  # noqa: E402
+from lifer.sync import CloudError, CloudSync  # noqa: E402
 
 T = date.today()
 
@@ -160,7 +160,7 @@ def test_rows_made_offline_on_two_devices_both_survive(tmp_path, cloud):
 
 
 def test_a_days_plan_is_never_merged_from_two_devices(tmp_path, cloud):
-    from momentum import planner
+    from lifer import planner
     a, sa = device(tmp_path, "a")
     g = tasks.create_task(a, "Goal", start=T, due=T + timedelta(days=10))
     t1 = tasks.create_task(a, "One", g, est_minutes=120)
@@ -176,8 +176,8 @@ def test_a_days_plan_is_never_merged_from_two_devices(tmp_path, cloud):
 
 
 def test_offline_is_recognised_in_every_language(tmp_path, cloud):
-    from momentum import i18n
-    from momentum.sync import CloudOffline
+    from lifer import i18n
+    from lifer.sync import CloudOffline
     a, sa = device(tmp_path, "a")
     sa.connect(cloud.url, "secret", "upload")
     try:
@@ -194,7 +194,7 @@ def test_offline_is_recognised_in_every_language(tmp_path, cloud):
 
 
 def test_backup_before_another_device_replaces_the_cloud(tmp_path, cloud):
-    from momentum import backup
+    from lifer import backup
     a, sa = device(tmp_path, "a")
     tasks.create_task(a, "Old goal", start=T, due=T + timedelta(days=7))
     sa.connect(cloud.url, "secret", "upload")
@@ -210,7 +210,7 @@ def test_backup_before_another_device_replaces_the_cloud(tmp_path, cloud):
 
 
 def test_reminder_helper_never_freezes_a_plan(tmp_path):
-    from momentum import reminders
+    from lifer import reminders
     a = Database(tmp_path / "a.db")
     g = tasks.create_task(a, "Goal", start=T, due=T + timedelta(days=10))
     tasks.create_task(a, "Part", g, est_minutes=120)

@@ -1,3 +1,4 @@
+"""Settings screen: language, theme, cloud sync, notifications, focus and Pomodoro, bottom-bar tabs, limits, data and backups."""
 from __future__ import annotations
 
 import sys

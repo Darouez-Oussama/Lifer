@@ -1,8 +1,6 @@
 #!/bin/bash
 # Installs Lifer for the current user (no sudo): app menu entry + icon + `lifer` command.
 # Run it again to update. Your data stays in ~/.local/share/Lifer (uninstalling does not delete it).
-# Lifer used to be called Momentum: an old Momentum install is replaced, and its data folder
-# (~/.local/share/Momentum) is taken over by Lifer the first time it starts.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$HOME/.local/opt/Lifer"
@@ -16,12 +14,6 @@ stop_helper() {  # stop a running reminder helper (its pid file is in the data f
     sleep 1
   fi
 }
-
-# ---- replace the old Momentum install, if any (its data is kept) ----
-stop_helper "$DATA/Momentum/notifier.pid"
-rm -f "$AUTO/momentum-notifier.desktop" "$HOME/.local/share/applications/momentum.desktop" \
-      "$HOME/.local/bin/momentum"
-rm -rf "$HOME/.local/opt/Momentum"
 
 # ---- install Lifer ----
 mkdir -p "$APP" "$HOME/.local/share/applications" "$HOME/.local/bin" "$AUTO"

@@ -1,4 +1,4 @@
-"""SQLite storage for Lifer (formerly Momentum).
+"""SQLite storage for Lifer.
 
 One connection guarded by a lock (Flet runs handlers on worker threads).
 Immutability rules (locked work schedules, past work logs) are enforced by
@@ -249,7 +249,8 @@ DEFAULT_REWARDS = [
 
 
 APP_NAME = "Lifer"
-OLD_APP_NAME = "Momentum"  # the app's earlier name: its data folder is taken over once
+DB_NAME = "lifer.db"
+OLD_DB_NAME = "momentum.db"  # name of the database file before the app was renamed to Lifer
 
 
 def _user_data_base() -> Path:
@@ -260,37 +261,31 @@ def _user_data_base() -> Path:
     return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share")
 
 
-def _pid_alive(pid_file: Path) -> bool:
-    try:
-        pid = int(pid_file.read_text().strip())
-        os.kill(pid, 0)
-        return pid != os.getpid()
-    except (OSError, ValueError):
-        return False
-
-
-def adopt_old_folder(base: Path) -> Path:
-    """The folder of the renamed app: `<base>/Lifer`. The first time, the old `<base>/Momentum` folder is
-    moved there. If that is not safe (the old app or its reminder helper is still running) or fails,
-    the old folder keeps being used, so no data is ever left behind."""
-    new, old = base / APP_NAME, base / OLD_APP_NAME
-    if new.exists() or not old.is_dir():
+def default_db_path() -> Path:
+    """`<data folder>/lifer.db`. A database still named `momentum.db` there is renamed once
+    (with its -wal/-shm files), so no data is left behind. If it cannot be renamed (another process
+    holds it open on Windows), the old file keeps being used until a later start."""
+    folder = data_dir()
+    new, old = folder / DB_NAME, folder / OLD_DB_NAME
+    if new.exists() or not old.exists():
         return new
-    if any(_pid_alive(old / f) for f in ("notifier.pid", "app.pid")):
-        return old
     try:
         old.rename(new)
-        return new
     except OSError:
         return old
+    for suffix in ("-wal", "-shm"):
+        side = old.with_name(old.name + suffix)
+        if side.exists():
+            side.rename(new.with_name(new.name + suffix))
+    return new
 
 
 def data_dir() -> Path:
-    env = os.getenv("MOMENTUM_DATA") or os.getenv("FLET_APP_STORAGE_DATA")
+    env = os.getenv("LIFER_DATA") or os.getenv("FLET_APP_STORAGE_DATA")
     if env:
         p = Path(env)
     elif getattr(sys, "frozen", False):  # packaged desktop app: per-user data folder
-        p = adopt_old_folder(_user_data_base())
+        p = _user_data_base() / APP_NAME
     else:
         p = Path(__file__).resolve().parents[2] / "data"
     p.mkdir(parents=True, exist_ok=True)
@@ -366,7 +361,7 @@ class _Conn(sqlite3.Connection):
 
 class Database:
     def __init__(self, path: str | Path | None = None):
-        self.path = str(path or (data_dir() / "momentum.db"))
+        self.path = str(path or default_db_path())
         self._lock = threading.RLock()
         self.conn = sqlite3.connect(self.path, check_same_thread=False, timeout=15, factory=_Conn)
         self.conn.row_factory = sqlite3.Row

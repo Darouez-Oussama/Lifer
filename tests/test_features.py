@@ -7,8 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from momentum import backup, coach, habits, notes, planner, reminders, tasks, tracking  # noqa: E402
-from momentum.db import Database  # noqa: E402
+from lifer import backup, coach, habits, notes, planner, reminders, tasks, tracking  # noqa: E402
+from lifer.db import Database  # noqa: E402
 
 T = date.today()
 
@@ -180,7 +180,7 @@ def test_reminders_and_ics(db):
 
 
 def test_notification_prefs_stay_on_device(db):
-    from momentum.db import is_local_setting
+    from lifer.db import is_local_setting
     assert is_local_setting("notif_sessions") and is_local_setting("cloud_token")
     assert not is_local_setting("saving_for")
 
@@ -213,7 +213,7 @@ def test_energy_profile(db):
 
 
 def test_desktop_notifier_sends_each_reminder_once(tmp_path, monkeypatch):
-    monkeypatch.setenv("MOMENTUM_DATA", str(tmp_path))
+    monkeypatch.setenv("LIFER_DATA", str(tmp_path))
     Database()  # creates the database in the data folder
     sent = []
     monkeypatch.setattr(reminders, "notify_desktop", lambda t, b, icon=None: sent.append(t) or True)
@@ -227,9 +227,9 @@ def test_desktop_notifier_sends_each_reminder_once(tmp_path, monkeypatch):
 
 
 def test_desktop_autostart_entry(tmp_path, monkeypatch):
-    from momentum import desktop
+    from lifer import desktop
     monkeypatch.setattr(desktop, "AUTOSTART", tmp_path / "autostart" / "lifer-notifier.desktop")
-    monkeypatch.delenv("MOMENTUM_DATA", raising=False)
+    monkeypatch.delenv("LIFER_DATA", raising=False)
     monkeypatch.setattr(desktop, "stop", lambda: None)  # never signal a real helper from a test
     assert not desktop.enabled()
     desktop.enable(start_now=False)
@@ -240,43 +240,19 @@ def test_desktop_autostart_entry(tmp_path, monkeypatch):
     assert not desktop.enabled()
 
 
-def test_renamed_app_adopts_old_data_folder(tmp_path):
-    """Lifer used to be Momentum: its data folder is moved once, and never while the old app runs."""
-    from momentum.db import adopt_old_folder
-    old = tmp_path / "Momentum"
-    old.mkdir()
-    Database(old / "momentum.db").set_setting("user_name", "Sam")
-    new = adopt_old_folder(tmp_path)
-    assert new == tmp_path / "Lifer" and not old.exists()
-    assert Database(new / "momentum.db").get_setting("user_name") == "Sam"
-    assert adopt_old_folder(tmp_path) == new  # already moved: nothing else happens
-
-
-def test_renamed_app_keeps_old_folder_while_old_helper_runs(tmp_path):
-    import os
-    from momentum.db import adopt_old_folder
-    old = tmp_path / "Momentum"
-    old.mkdir()
-    (old / "notifier.pid").write_text(str(os.getppid()))  # a live process that is not us
-    assert adopt_old_folder(tmp_path) == old and old.exists()
-    assert adopt_old_folder(tmp_path / "fresh") == tmp_path / "fresh" / "Lifer"  # nothing old: new folder
-
-
-def test_old_momentum_autostart_entry_is_replaced(tmp_path, monkeypatch):
-    from momentum import desktop
-    monkeypatch.setattr(desktop, "AUTOSTART", tmp_path / "autostart" / "lifer-notifier.desktop")
-    monkeypatch.delenv("MOMENTUM_DATA", raising=False)
-    monkeypatch.setattr(desktop, "stop", lambda: None)
-    old = tmp_path / "autostart" / "momentum-notifier.desktop"
-    old.parent.mkdir(parents=True)
-    old.write_text("[Desktop Entry]\nName=Momentum reminders\nExec=/old/Momentum --notifier\n")
-    assert desktop.enabled()
-    assert not old.exists()
-    assert "Name=Lifer reminders" in desktop.AUTOSTART.read_text()
+def test_old_database_file_is_renamed_once(tmp_path, monkeypatch):
+    """Before the rename the database file was momentum.db: it becomes lifer.db and keeps its data."""
+    monkeypatch.setenv("LIFER_DATA", str(tmp_path))
+    old = Database(tmp_path / "momentum.db")
+    old.set_setting("user_name", "Sam")
+    old.conn.close()
+    db = Database()
+    assert db.path == str(tmp_path / "lifer.db") and not (tmp_path / "momentum.db").exists()
+    assert db.get_setting("user_name") == "Sam"
 
 
 def test_undo_delete_brings_back_the_subtree_plan_and_rewards(db):
-    from momentum import planner, tracking
+    from lifer import planner, tracking
     from datetime import timedelta
     T = date.today()
     db.set_setting("default_capacity", 120)
@@ -301,7 +277,7 @@ def test_undo_delete_brings_back_the_subtree_plan_and_rewards(db):
 
 
 def test_undo_removed_log_and_inbox_item(db):
-    from momentum import notes, tracking
+    from lifer import notes, tracking
     g = tasks.create_task(db, "Goal", start=date.today())
     tracking.log_work(db, g, 25, note="draft")
     lid = db.scalar("SELECT id FROM work_logs")
@@ -319,7 +295,7 @@ def test_undo_removed_log_and_inbox_item(db):
 
 
 def test_search_finds_tasks_notes_and_inbox_ignoring_case_and_accents(db):
-    from momentum import search
+    from lifer import search
     g = tasks.create_task(db, "Étude de marché", start=date.today())
     a = tasks.create_task(db, "Interview clients", g, est_minutes=60)
     notes.add_note(db, a, "Call Marie about the market study")
@@ -374,7 +350,7 @@ def test_pomodoro_rhythm_leaves_breaks_out_of_the_log(db):
 
 
 def test_badges_unlock_once_and_level_grows_with_earned_credits(db):
-    from momentum import achievements
+    from lifer import achievements
     assert achievements.check(db) == []                          # nothing yet
     g = tasks.create_task(db, "Goal", start=T, due=T + timedelta(days=5))
     t = tasks.create_task(db, "Part", g, est_minutes=60)

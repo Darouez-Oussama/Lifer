@@ -1,3 +1,4 @@
+"""Inbox screen: quick-captured ideas to turn into tasks (drag onto a goal, swipe on a phone) or delete."""
 from __future__ import annotations
 
 import flet as ft

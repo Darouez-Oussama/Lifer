@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Lifer. Versions follow `version` in `pyproject.toml`. Each release is published from
+a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lifer/releases).
+
+## 1.0.0 (unreleased)
+
+The first public release, under the new name **Lifer** (the app used to be called Momentum).
+
+### Features
+- Grand tasks with sub tasks to any depth, automatic deadlines (phases or parallel), and a suggested deadline for new goals.
+- Locked weekly work schedule, smart daily plan, time blocks, exception days and the at-risk helper.
+- Today screen with check-in/out, focus timer and Pomodoro, work logging (yesterday until noon), inbox, notes and
+  search.
+- Daily report and score, credits and rewards, levels, 12 badges, habits, weekly review and morning recap.
+- Dashboard, calendar with Gantt timeline, statistics and smart insights.
+- Optional cloud sync through your own Turso database, daily backups, `.ics` export, reminders (Android and Linux
+  even when the app is closed).
+- English, French and Arabic.
+- Apps for Android, Linux and Windows, built and released by GitHub Actions.
+
+### Changed by the rename
+- **Android:** the application id is now `app.lifer.lifer` and the APK is signed with a new release key. Lifer installs
+  next to the old Momentum app instead of over it. Move your data with cloud sync (see
+  [docs/BUILDING.md](docs/BUILDING.md#moving-from-the-old-momentum-app)).
+- **Desktop:** the database file is now `lifer.db`. An existing `momentum.db` in the data folder is renamed
+  automatically at the first start.
+- The environment variable for a custom data folder is now `LIFER_DATA` (was `MOMENTUM_DATA`).
+- Calendar export events now use `@lifer` ids. Delete an earlier import before importing again.

@@ -1,3 +1,4 @@
+"""Dashboard screen: today's numbers, focus, grand tasks with health, insights, habits, deadlines and the last 7 days."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta

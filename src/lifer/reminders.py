@@ -281,7 +281,7 @@ def export_ics(db: Database) -> str:
 
     def ev(uid, start, end, summary, desc="", alarm=None, rrule=None, exdates=(), all_day=False):
         lines.append("BEGIN:VEVENT")
-        lines.append(f"UID:{uid}@momentum")
+        lines.append(f"UID:{uid}@lifer")
         lines.append(f"DTSTAMP:{stamp}")
         if all_day:
             lines.extend([f"DTSTART;VALUE=DATE:{start:%Y%m%d}", f"DTEND;VALUE=DATE:{end:%Y%m%d}"])

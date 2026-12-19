@@ -1,3 +1,4 @@
+"""Today screen: clock, check in/out, the frozen plan of the day with time blocks, logging, focus timer and sessions."""
 from __future__ import annotations
 
 from datetime import date, datetime
