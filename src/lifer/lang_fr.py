@@ -1665,4 +1665,6 @@ T = {
     'Per document': 'Par document',
     '{0} per unit': '{0} par unité',
     '{0} per document': '{0} par document',
+    "{0} is dated {1}. A new one can't be dated before it: the numbers follow the dates.": '{0} est datée du {1}. Une nouvelle ne peut pas être datée avant : les numéros suivent les dates.',
+    '{0} is dated before a document with a lower number.': '{0} est datée avant un document au numéro plus petit.',
 }

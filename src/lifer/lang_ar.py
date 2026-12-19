@@ -1665,4 +1665,6 @@ T = {
     'Per document': 'لكل مستند',
     '{0} per unit': '{0} لكل وحدة',
     '{0} per document': '{0} لكل مستند',
+    "{0} is dated {1}. A new one can't be dated before it: the numbers follow the dates.": '{0} مؤرخة في {1}. لا يمكن تأريخ مستند جديد قبلها: الأرقام تتبع التواريخ.',
+    '{0} is dated before a document with a lower number.': '{0} مؤرخ قبل مستند رقمه أصغر.',
 }

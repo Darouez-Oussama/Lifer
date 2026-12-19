@@ -215,6 +215,26 @@ def test_numbers_never_repeat_when_backdating(shop):
     assert docs.doc(db, make(db, "quote", db.ann, (db.work, 1, None)))["number"] == f"Q-{y}-0001"
 
 
+def test_invoice_numbers_follow_the_dates(shop):
+    db = shop
+    d0 = date(T.year, 1, 1)
+    make(db, "invoice", db.ann, (db.work, 1, None), day=d0 + timedelta(days=10))
+    late = make(db, "invoice", db.ann, (db.work, 1, None), day=d0 + timedelta(days=3), issue=False)
+    with pytest.raises(ValueError, match=f"INV-{T.year}-0001 is dated"):
+        docs.issue(db, late)                                                      # before the last one: refused
+    assert docs.doc(db, late)["status"] == "draft"
+    make(db, "invoice", db.ann, (db.work, 1, None), day=d0 + timedelta(days=10))  # the same day is fine
+    make(db, "bill", db.sup, (db.lamp, 1, None), day=d0)                          # bills are not concerned
+    old = ledger.opening_document(db, "invoice", db.ann, 5000, "F-17", d0 - timedelta(days=400))
+    assert docs.doc(db, old)["number"] == f"INV-OB-{(d0 - timedelta(days=400)).year}-0001"
+    ledger.opening_document(db, "invoice", db.ann, 5000, "F-12", d0 - timedelta(days=500))   # opening ones: any order
+    assert not ledger.problems(db)
+    db.x("UPDATE _sync_state SET applying=1")                                     # what sync could bring from offline devices
+    db.x("UPDATE biz_docs SET date=? WHERE number=?", (d0.isoformat(), f"INV-{T.year}-0002"))
+    db.x("UPDATE _sync_state SET applying=0")
+    assert any("is dated before a document with a lower number" in p for p in ledger.problems(db))
+
+
 def test_bad_drafts_are_refused(shop):
     db = shop
     ln = docs.line_from_item(db, db.work, "invoice")

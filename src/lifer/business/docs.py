@@ -12,7 +12,7 @@ from fractions import Fraction
 from typing import Optional
 
 from ..db import Database, d2s, now_s, s2d
-from ..i18n import N_, _
+from ..i18n import N_, _, dt
 from . import core
 from .money import Line, Totals, amount_of, compute, rnd
 
@@ -169,10 +169,19 @@ def _letters(n: int) -> str:
     return s
 
 
-def _next_number(db: Database, kind: str, day: date) -> tuple[str, int, int, str]:
-    """(series, year, seq, number). The counter is the highest number given in that year, so issuing with an earlier
-    date never repeats one."""
-    series = db.get_setting("device_series")
+OPENING_SERIES = "OB"     # invoices and bills from before Lifer: their own series, so they never break the date order
+DATED = (INVOICE, CREDIT)  # numbers that must follow the dates of the documents
+
+
+def _series(db: Database, opening: bool = False) -> str:
+    own = db.get_setting("device_series")
+    return OPENING_SERIES + own if opening else own
+
+
+def _next_number(db: Database, kind: str, day: date, opening: bool = False) -> tuple[str, int, int, str]:
+    """(series, year, seq, number). The counter is the highest number given in that year, so a number is never given
+    twice."""
+    series = _series(db, opening)
     seq = db.scalar("SELECT max(seq) FROM biz_docs WHERE kind=? AND series=? AND year=?", (kind, series, day.year), 0) + 1
     return series, day.year, seq, "-".join(x for x in (core.get(db, f"biz_prefix_{kind}"), series, str(day.year),
                                                        f"{seq:04d}") if x)
@@ -249,8 +258,19 @@ def used_qty(db: Database, line_id: int, issued_only: bool = True) -> int:
                      + (" AND d.status='issued'" if issued_only else ""), (line_id,), 0)
 
 
-def issue(db: Database, doc_id: int) -> str:
-    """Give a draft its number and lock it. Returns the number."""
+def _check_order(db: Database, kind: str, day: date, series: str) -> None:
+    """Invoices and credit notes are numbered in the order of their dates: refuse one dated before the last one of its
+    series and year (the law of many countries asks for it)."""
+    last = db.one("SELECT number, date FROM biz_docs WHERE kind=? AND series=? AND year=? AND status='issued' AND date>? "
+                  "ORDER BY date DESC, seq DESC LIMIT 1", (kind, series, day.year, d2s(day)))
+    if last:
+        raise ValueError(_("{0} is dated {1}. A new one can't be dated before it: the numbers follow the dates.",
+                           last["number"], dt(s2d(last["date"]), "%b %d, %Y")))
+
+
+def issue(db: Database, doc_id: int, opening: bool = False) -> str:
+    """Give a draft its number and lock it. Returns the number. `opening`: an invoice or bill from before Lifer, numbered
+    in its own series and exempt from the date order."""
     with db.tx() as c:
         d = _need(db, doc_id)
         kind = d["kind"]
@@ -263,6 +283,8 @@ def issue(db: Database, doc_id: int) -> str:
         if con is None and kind != INVOICE:
             raise ValueError(_("Choose a contact first."))
         day = s2d(d["date"])
+        if kind in DATED and not opening:
+            _check_order(db, kind, day, _series(db))
         t, computed = totals(db, [line_dict(r) for r in rows])
         _check_source(db, d, rows, t)
         stock = _Stock(db)
@@ -295,7 +317,7 @@ def issue(db: Database, doc_id: int) -> str:
         if d["number"] and d["year"] == day.year:                    # a quote or order that was reopened keeps its number
             series, year, seq, number = d["series"], d["year"], d["seq"], d["number"]
         else:
-            series, year, seq, number = _next_number(db, kind, day)
+            series, year, seq, number = _next_number(db, kind, day, opening)
         copy = {k: con[k] for k in ("name", "address", "tax_no", "email", "phone", "company")} if con else {}
         due = d["due_date"] or (d2s(due_for(db, d["contact_id"], day)) if kind in (INVOICE, BILL) else None)
         c.execute("UPDATE biz_docs SET status='issued', number=?, series=?, year=?, seq=?, contact=?, due_date=?, net=?, "

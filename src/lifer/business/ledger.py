@@ -130,7 +130,7 @@ def opening_document(db: Database, kind: str, contact_id: int, amount: int, ref:
                                       "qty": 1000, "unit": "", "price": amount * 100, "tax_ids": [], "account": core.OPENING}],
                           contact_id=contact_id, day=day, due=due, ref=ref)
     try:
-        docs.issue(db, did)
+        docs.issue(db, did, opening=True)
     except Exception:
         docs.delete_draft(db, did)
         raise
@@ -337,6 +337,10 @@ def problems(db: Database) -> list[str]:
     for r in db.q("SELECT number, count(*) n FROM biz_docs WHERE number<>'' AND kind IN ('invoice','credit') "
                   "AND status='issued' GROUP BY kind, number HAVING n>1"):
         out.append(_("The number {0} was given to {1} documents.", r["number"], r["n"]))
+    for r in db.q("SELECT number FROM (SELECT number, date, max(date) OVER (PARTITION BY kind, series, year ORDER BY seq "
+                  "ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) before FROM biz_docs WHERE status='issued' "
+                  "AND kind IN ('invoice','credit') AND series NOT LIKE ?) WHERE date < before", (docs.OPENING_SERIES + "%",)):
+        out.append(_("{0} is dated before a document with a lower number.", r["number"]))
     for r in db.q("SELECT d.* FROM biz_docs d WHERE d.status='issued' AND d.line_count<>(SELECT count(*) FROM biz_doc_lines l "
                   "WHERE l.doc_id=d.id)"):
         out.append(_("{0}: some lines have not arrived yet.", r["number"]))
