@@ -222,6 +222,9 @@ ADDED_COLUMNS = [("work_sessions", "energy", "INTEGER")]
 # Settings that belong to one device and never leave it (the cloud token above all).
 LOCAL_SETTING_SQL = ("({k} LIKE 'cloud\\_%' ESCAPE '\\' OR {k} LIKE 'notif\\_%' ESCAPE '\\' "
                      "OR {k} LIKE 'device\\_%' ESCAPE '\\' OR {k} IN ('theme', 'onboarded'))")
+PERSONAL, BUSINESS = "personal", "business"
+KINDS = (PERSONAL, BUSINESS)
+KIND_SETTING = "account_kind"      # synced, so a cloud database is never connected to the wrong kind of account
 LOCAL_PREFIXES = ("cloud_", "notif_", "device_")
 
 
@@ -261,11 +264,11 @@ def _user_data_base() -> Path:
     return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share")
 
 
-def default_db_path() -> Path:
+def default_db_path(folder: Path | None = None) -> Path:
     """`<data folder>/lifer.db`. A database still named `momentum.db` there is renamed once
     (with its -wal/-shm files), so no data is left behind. If it cannot be renamed (another process
     holds it open on Windows), the old file keeps being used until a later start."""
-    folder = data_dir()
+    folder = folder or data_dir()
     new, old = folder / DB_NAME, folder / OLD_DB_NAME
     if new.exists() or not old.exists():
         return new
@@ -360,7 +363,8 @@ class _Conn(sqlite3.Connection):
 
 
 class Database:
-    def __init__(self, path: str | Path | None = None):
+    def __init__(self, path: str | Path | None = None, kind: str | None = None):
+        """`kind`: "personal" or "business". Left out, an existing file keeps the kind it was made with."""
         self.path = str(path or default_db_path())
         self._lock = threading.RLock()
         self.conn = sqlite3.connect(self.path, check_same_thread=False, timeout=15, factory=_Conn)
@@ -368,14 +372,27 @@ class Database:
         if self.path != ":memory:":
             # lets the desktop notification helper read while the app writes
             self.conn.execute("PRAGMA journal_mode=WAL")
+        self.closed = False
         with self._lock:
             self.conn.executescript(SCHEMA)
+            self.kind = kind or self.scalar("SELECT value FROM settings WHERE key=?", (KIND_SETTING,), PERSONAL)
+            self.synced_tables = list(SYNCED_TABLES)
             self._add_columns()
             self._install_triggers()
             self._seed()
             self.conn.id_tables = frozenset(
-                t for t in SYNCED_TABLES
+                t for t in self.synced_tables
                 if "AUTOINCREMENT" in (self.scalar("SELECT sql FROM sqlite_master WHERE name=?", (t,)) or "").upper())
+
+    @property
+    def business(self) -> bool:
+        return self.kind == BUSINESS
+
+    def close(self) -> None:
+        with self._lock:
+            if not self.closed:
+                self.closed = True
+                self.conn.close()
 
     def ensure_id_block(self) -> int:
         """This device's id range for cloud sync (picked once at random, then kept for good)."""
@@ -461,7 +478,7 @@ class Database:
             c.execute(f"DROP TRIGGER IF EXISTS {name}")
             c.execute(f"CREATE TRIGGER {name} {body}")
         track = "(SELECT enabled = 1 AND applying = 0 FROM _sync_state WHERE id = 1)"
-        for t in SYNCED_TABLES:
+        for t in self.synced_tables:
             pks = self.pk_cols(t)
             for ev, ref in (("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD")):
                 name = f"_sync_{t}_{ev.lower()}"
@@ -502,6 +519,7 @@ class Database:
     def _seed(self) -> None:
         for k, v in DEFAULT_SETTINGS.items():
             self.conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
+        self.conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (KIND_SETTING, self.kind))
         if not self.conn.execute("SELECT 1 FROM reward_catalog LIMIT 1").fetchone():
             self.conn.executemany("INSERT INTO reward_catalog(title,icon,cost) VALUES(?,?,?)", DEFAULT_REWARDS)
         self.conn.commit()

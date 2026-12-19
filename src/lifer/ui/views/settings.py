@@ -339,13 +339,12 @@ def focus_card(app) -> ft.Control:
                        sub=_('{0} min focus, {1} min break, with a reminder at each switch. Breaks are not logged.',
                              coach.POMO_WORK, coach.POMO_BREAK))]
     if app.mobile or app.android:
-        from ..app import NAV
         chosen = list(app.mobile_tabs())
         chips = ft.Row(wrap=True, spacing=6, run_spacing=6)
 
         def draw():
             chips.controls = []
-            for key, label, _ic, ic_sel in NAV:
+            for key, label, _ic, ic_sel in app.nav:
                 if key == "settings":
                     continue
                 on = key in chosen
@@ -508,8 +507,16 @@ def view(app) -> ft.Control:
                  "earn rewards for moving faster than planned."), 12.5),
     ], spacing=10), hover=False)
     header = app.header(_("Settings"))
+    from ..accounts_ui import accounts_card
+    if app.business:
+        return app.scaffold(header, [ft.ResponsiveRow([
+            ft.Column([reveal(accounts_card(app), 0), reveal(language, 1), reveal(appearance, 1)], spacing=16,
+                      col={"xs": 12, "lg": 6}),
+            ft.Column([reveal(cloud_card(app), 2), reveal(data, 3), reveal(about, 4)], spacing=16,
+                      col={"xs": 12, "lg": 6}),
+        ], spacing=16, run_spacing=16, vertical_alignment=ft.CrossAxisAlignment.START)])
     return app.scaffold(header, [ft.ResponsiveRow([
-        ft.Column([reveal(language, 0), reveal(general, 0), reveal(focus_card(app), 1),
+        ft.Column([reveal(accounts_card(app), 0), reveal(language, 0), reveal(general, 0), reveal(focus_card(app), 1),
                    reveal(notifications_card(app), 1), reveal(appearance, 1)], spacing=16,
                   col={"xs": 12, "lg": 6}),
         ft.Column([reveal(cloud_card(app), 2), reveal(calendar_card(app), 3), reveal(data, 3), reveal(about, 4)],

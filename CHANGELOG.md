@@ -3,6 +3,17 @@
 All notable changes to Lifer. Versions follow `version` in `pyproject.toml`. Each release is published from
 a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lifer/releases).
 
+## Unreleased
+
+### Features
+
+- **Accounts:** as many personal and business accounts as you like, each with its own data, settings, backups, cloud
+  database and reminders.
+
+### Fixed
+
+- Cloud sync: a device that was updated now also receives rows of tables and columns the older version did not know.
+
 ## 1.0.1 (unreleased)
 
 The first public release, under the new name **Lifer** (the app used to be called Momentum).

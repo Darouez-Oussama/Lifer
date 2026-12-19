@@ -12,8 +12,10 @@ from typing import Callable, Optional
 import flet as ft
 
 from .. import tracking
+from ..accounts import AccountBook
 from ..db import Database
 from ..sync import CloudSync
+from .accounts_ui import account_chip, accounts_dialog, avatar
 from .components import banner, logo_mark, muted
 from .theme import AR_FONT, DARK, EASE, FONT, LIGHT, Palette
 from .. import i18n
@@ -33,17 +35,17 @@ NAV = [
     ("rewards", N_("Rewards"), "REDEEM_OUTLINED", "REDEEM_ROUNDED"),
     ("settings", N_("Settings"), "SETTINGS_OUTLINED", "SETTINGS_ROUNDED"),
 ]
+BUSINESS_NAV = [
+    ("dashboard", N_("Dashboard"), "SPACE_DASHBOARD_OUTLINED", "SPACE_DASHBOARD_ROUNDED"),
+    ("settings", N_("Settings"), "SETTINGS_OUTLINED", "SETTINGS_ROUNDED"),
+]
 MOBILE_MAIN = ["dashboard", "today", "tasks", "calendar"]  # default phone tabs (Settings lets you pick 4)
 
 
 class App:
-    def __init__(self, page: ft.Page, db: Optional[Database] = None):
+    def __init__(self, page: ft.Page, book: AccountBook):
         self.page = page
-        self.db = db or Database()
-        i18n.load(self.db)
-        self.route = "dashboard"
-        self.state: dict = {}
-        self.P: Palette = DARK if self.db.get_setting("theme") != "light" else LIGHT
+        self.book = book
         self.collapsed = False
         self._switch_id = 0
         self._timer_text: Optional[ft.Text] = None
@@ -52,35 +54,13 @@ class App:
         self._last_day = datetime.now().date()
         self._open_day = tracking.log_open_day()
         self._ulock = threading.RLock()
-        self._cloud_chip: Optional[ft.Container] = None
-        self._cloud_sig = None
+        self._switching = threading.Lock()
         self.notifications = None
         self._notif_dirty = True
         self._notif_last = 0.0
-        self._undo = None          # (function, expiry) of the last undoable action
-        self._scroll: dict = {}    # (route, key) -> scroll offset, kept across refreshes
-        self._scrollers: list = []  # scrollable columns of the view on screen
         self.notif_scheduled: Optional[int] = None
+        self._use(book.open(book.active_id))
 
-        try:
-            from ..tasks import migrate_subtask_modes
-            migrate_subtask_modes(self.db)
-        except Exception:
-            traceback.print_exc()
-
-        self.cloud = CloudSync(self.db)
-        self.cloud.on_pulled = self._on_cloud_pulled
-        self.cloud.on_first_sync = self._on_cloud_ready
-        self.cloud.add_listener(self._on_cloud_status)
-        if not self.cloud.configured:
-            # With cloud sync, days are scored after the first sync so that work
-            # done on another device counts.
-            try:
-                tracking.finalize_days(self.db)
-            except Exception:
-                traceback.print_exc()
-
-        page.title = _("Lifer — Life planner")
         page.padding = 0
         page.spacing = 0
         page.fonts = {FONT: "fonts/Inter.ttf", AR_FONT: "fonts/NotoSansArabic.ttf"}
@@ -101,6 +81,108 @@ class App:
         page.run_task(self._tick_loop)
         if self.cloud.configured:
             self.cloud.start()
+
+    # ------------------------------------------------------------------ accounts
+    def _use(self, db: Database):
+        """Make `db` the account on screen: everything that belongs to one account starts afresh."""
+        self.db = db
+        self.route = "dashboard"
+        self.state: dict = {}
+        self.P: Palette = DARK if db.get_setting("theme") != "light" else LIGHT
+        self._tickers.clear()
+        self._undo = None          # (function, expiry) of the last undoable action
+        self._scroll: dict = {}    # (route, key) -> scroll offset, kept across refreshes
+        self._scrollers: list = []  # scrollable columns of the view on screen
+        self._cloud_chip: Optional[ft.Container] = None
+        self._cloud_sig = None
+        i18n.load(db)
+        self.cloud = CloudSync(db)
+        self.cloud.url_taken = self._cloud_url_taken
+        self.cloud.on_pulled = self._on_cloud_pulled
+        self.cloud.on_first_sync = self._on_cloud_ready
+        self.cloud.add_listener(self._on_cloud_status)
+        if db.business:
+            return
+        try:
+            from ..tasks import migrate_subtask_modes
+            migrate_subtask_modes(db)
+        except Exception:
+            traceback.print_exc()
+        if not self.cloud.configured:
+            # With cloud sync, days are scored after the first sync so that work
+            # done on another device counts.
+            try:
+                tracking.finalize_days(db)
+            except Exception:
+                traceback.print_exc()
+
+    def _cloud_url_taken(self, url: str) -> Optional[str]:
+        other = self.book.cloud_owner(url, skip=self.book.active_id)
+        return self.book.title(other) if other else None
+
+    @property
+    def account(self):
+        return self.book.active
+
+    @property
+    def business(self) -> bool:
+        return self.db.business
+
+    @property
+    def nav(self) -> list[tuple]:
+        """The screens of this kind of account, in menu order."""
+        return BUSINESS_NAV if self.business else NAV
+
+    def switch_account(self, aid: str) -> bool:
+        """Open another account in this window."""
+        if aid == self.book.active_id:
+            return True
+        if not self._switching.acquire(blocking=False):
+            return False  # a second click while the first one is still opening the account
+        try:
+            db = None
+            try:
+                db = self.book.open(aid)
+                self.book.set_active(aid)
+            except Exception as ex:
+                traceback.print_exc()
+                if db is not None:
+                    db.close()
+                self.toast(str(ex), "bad")
+                return False
+            for _i in range(5):  # dialogs of the old account must not write into the new one
+                if self.top_dialog() is None:
+                    break
+                self.close_dialog()
+            old_db, old_cloud = self.db, self.cloud
+            with self._ulock:
+                self._use(db)
+            self._notif_dirty = True
+
+            def let_go():  # a sync may still be running: the file closes when it is done
+                if old_cloud.retire():
+                    old_db.close()
+            threading.Thread(target=let_go, name="close-account", daemon=True).start()
+            self._daily_housekeeping()
+            self._apply_lang()
+            self._apply_theme()
+            self.build()
+            if self.cloud.configured:
+                self.cloud.start()
+            self.welcome()
+            return True
+        finally:
+            self._switching.release()
+
+    def welcome(self):
+        """What an account shows when it opens: the first-launch guide, the morning recap, new badges."""
+        if self.business:
+            return
+        from .onboarding import maybe_onboard
+        from .recap import maybe_recap
+        maybe_onboard(self)
+        if not maybe_recap(self):
+            self.first_badges()
 
     # ------------------------------------------------------------------ services
     @property
@@ -159,6 +241,8 @@ class App:
             auto_backup(self.db)
         except Exception:
             traceback.print_exc()
+        if self.business:
+            return
         try:  # today's plan is made once here; the screens only read it
             from .. import coach, planner
             planner.ensure_plan(self.db, date.today())
@@ -176,7 +260,7 @@ class App:
             if ask or self.db.get_setting("device_notif_asked") != "1":
                 self.db.set_setting("device_notif_asked", "1")
                 await n.request_permissions()
-            self.notif_scheduled = await reminders.schedule_android(n, self.db)
+            self.notif_scheduled = await reminders.schedule_android(n, self.db, book=self.book)
             return self.notif_scheduled
         except Exception:
             traceback.print_exc()
@@ -196,7 +280,8 @@ class App:
         self.page.rtl = i18n.is_rtl()
         self.page.locale_configuration = ft.LocaleConfiguration(
             supported_locales=[ft.Locale(c) for c in i18n.LANGS], current_locale=ft.Locale(code))
-        self.page.title = _("Lifer — Life planner")
+        self.page.title = (f"{self.book.title(self.account)} — Lifer" if self.business
+                           else _("Lifer — Life planner"))
 
     def set_language(self, code: str):
         """Switch the interface language on this device (saved locally, not synced)."""
@@ -255,14 +340,16 @@ class App:
 
     def mobile_tabs(self) -> list[str]:
         """The 4 screens in the phone's bottom bar (a per-device choice)."""
-        keys = {n[0] for n in NAV}
+        keys = {n[0] for n in self.nav}
         tabs = [k for k in self.db.get_setting("device_tabs").split(",") if k in keys]
+        if self.business:
+            return tabs if len(tabs) == 4 else [n[0] for n in self.nav][:4]
         return tabs if len(tabs) == 4 else list(MOBILE_MAIN)
 
     def _refresh_nav(self):
         self.nav_slot.content = self._bottom_nav() if self.mobile else self._sidebar()
         if getattr(self, "fab_slot", None) is not None:  # phone: a capture button always at hand
-            if self.mobile and self.route not in ("inbox", "settings"):
+            if self.mobile and not self.business and self.route not in ("inbox", "settings"):
                 from .features import capture_dialog
                 self.fab_slot.content = ft.FloatingActionButton(
                     icon=ft.Icons.BOLT_ROUNDED, bgcolor=self.P.accent2, foreground_color="#ffffff", mini=True,
@@ -274,7 +361,7 @@ class App:
         P = self.P
         compact = self.collapsed or not self.wide
         items = []
-        for key, label, ic, ic_sel in NAV:
+        for key, label, ic, ic_sel in self.nav:
             sel = key == self.route
             icon = ft.Icon(getattr(ft.Icons, ic_sel if sel else ic), size=20, color=P.accent if sel else P.muted)
             row = [icon]
@@ -306,7 +393,7 @@ class App:
             ft.Container(logo_mark(34), border_radius=8, border=ft.Border.all(1, P.border)),
         ] + ([] if compact else [ft.Column([
             ft.Text(_("Lifer"), size=17, weight=ft.FontWeight.W_700, color=P.text),
-            ft.Text(_("life planner"), size=11, color=P.muted)], spacing=-2, tight=True)]),
+            ft.Text(_("business manager") if self.business else _("life planner"), size=11, color=P.muted)], spacing=-2, tight=True)]),
             spacing=10, alignment=ft.MainAxisAlignment.CENTER if compact else ft.MainAxisAlignment.START)
 
         self._timer_text = ft.Text("", size=12, color=P.good, weight=ft.FontWeight.W_600)
@@ -341,8 +428,9 @@ class App:
 
         return ft.Container(
             ft.Column([
-                ft.Container(logo, padding=ft.Padding.only(left=4, top=6, bottom=14)),
-                search_btn,
+                ft.Container(logo, padding=ft.Padding.only(left=4, top=6, bottom=6)),
+                account_chip(self, compact),
+                *([] if self.business else [search_btn]),
                 ft.Column(items, spacing=3, scroll=ft.ScrollMode.AUTO, expand=True),
                 self._timer_chip,
                 self._make_cloud_chip(compact),
@@ -355,6 +443,8 @@ class App:
 
     def _badge(self, key: str) -> tuple[int, str]:
         P = self.P
+        if self.business:
+            return 0, P.muted
         try:
             if key == "rewards":  # only worth a badge when the reward you're saving for is within reach
                 from ..coach import savings
@@ -431,7 +521,8 @@ class App:
 
     def _on_cloud_ready(self):
         try:
-            tracking.finalize_days(self.db)
+            if not self.business:
+                tracking.finalize_days(self.db)
             self.refresh()
         except Exception:
             traceback.print_exc()
@@ -450,7 +541,7 @@ class App:
                 label, ic = _("More"), "MENU_ROUNDED"
                 sel = self.route not in tabs
             else:
-                _k, label, ic_o, ic = next(n for n in NAV if n[0] == key)
+                _k, label, ic_o, ic = next(n for n in self.nav if n[0] == key)
                 sel = key == self.route
             items.append(ft.Container(
                 ft.Column([
@@ -480,12 +571,16 @@ class App:
                                 padding=ft.Padding.symmetric(horizontal=8, vertical=2)) if num else None
 
         from .features import search_dialog
-        tiles = [ft.ListTile(leading=ft.Icon(ft.Icons.SEARCH_ROUNDED, color=P.accent),
+        acc = self.account
+        tiles = [ft.ListTile(leading=avatar(P, acc, 30), title=ft.Text(self.book.title(acc), color=P.text),
+                             subtitle=muted(P, _("Switch account"), 12), dense=True,
+                             on_click=lambda e: (self.close_dialog(), accounts_dialog(self)))]
+        tiles += [] if self.business else [ft.ListTile(leading=ft.Icon(ft.Icons.SEARCH_ROUNDED, color=P.accent),
                              title=ft.Text(_("Search"), color=P.text), dense=True,
                              on_click=lambda e: (self.close_dialog(), search_dialog(self)))]
         tiles += [ft.ListTile(leading=ft.Icon(getattr(ft.Icons, n[3]), color=P.accent), title=ft.Text(_(n[1]), color=P.text),
                               trailing=trailing(n[0]), on_click=lambda e, k=n[0]: go(k), dense=True)
-                  for n in NAV if n[0] not in self.mobile_tabs()]
+                  for n in self.nav if n[0] not in self.mobile_tabs()]
         tiles.append(ft.ListTile(leading=ft.Icon(ft.Icons.CONTRAST_ROUNDED, color=P.muted),
                                  title=ft.Text(_("Toggle light / dark"), color=P.text),
                                  on_click=lambda e: (self.close_dialog(), self.toggle_theme())))
@@ -527,7 +622,8 @@ class App:
 
     def show(self, route: str, animate=True):
         from . import views
-        builder = views.REGISTRY.get(route, views.REGISTRY["dashboard"])
+        screens = views.BUSINESS if self.business else views.REGISTRY
+        builder = screens.get(route, screens["dashboard"])
         if animate:
             self._tickers.clear()
             # a new screen (not a refresh of the same one) starts at the top
@@ -575,6 +671,8 @@ class App:
 
     def check_badges(self):
         """A milestone reached by the last change: celebrate it (a moment later, after any other burst)."""
+        if self.business:
+            return
         from .. import achievements
         try:
             new = achievements.check(self.db)
@@ -623,6 +721,9 @@ class App:
     def _update_timer(self):
         if not self._timer_text:
             return
+        if self.business:
+            self._timer_chip.visible = False
+            return
         from ..coach import timer_state
         focus = timer_state(self.db)
         s = tracking.open_session(self.db)
@@ -643,16 +744,20 @@ class App:
     async def _tick_loop(self):
         while True:
             await asyncio.sleep(1)
+            if self.db.closed:
+                return  # the window was reopened: this shell belongs to the old one
             try:
+                db, personal = self.db, not self.business
                 if datetime.now().date() != self._last_day:  # midnight: a new day starts
                     self._last_day = datetime.now().date()
-                    tracking.finalize_days(self.db)
+                    if personal:
+                        tracking.finalize_days(db)
                     self._daily_housekeeping()
                     self.refresh()
                     continue
                 if tracking.log_open_day() != self._open_day:  # noon: yesterday's logs lock, score it
                     self._open_day = tracking.log_open_day()
-                    if tracking.finalize_days(self.db):
+                    if personal and tracking.finalize_days(db):
                         self.refresh()
                     continue
                 if self.notifications is not None and self._notif_dirty and \
@@ -661,7 +766,7 @@ class App:
                     self._notif_last = time.monotonic()
                     await self.schedule_notifications()
                 if not self._tickers and not (self._timer_chip and self._timer_chip.visible) and \
-                        not tracking.open_session(self.db):
+                        not (personal and tracking.open_session(db)):
                     continue
                 with self._ulock:
                     self._update_timer()
@@ -706,6 +811,8 @@ class App:
         if not e.ctrl or e.alt or e.meta or self.top_dialog() is not None:
             return
         k = key.upper()
+        if self.business and k in ("K", "F", "N", "L", "I"):
+            return
         if k == "Z" and not e.shift:
             self.undo_last()
         elif k in ("K", "F"):
@@ -732,8 +839,8 @@ class App:
             fn = self.state.get("checkin_toggle")
             if fn:
                 fn()
-        elif k.isdigit() and k != "0" and int(k) <= len(NAV):
-            self.navigate(NAV[int(k) - 1][0])
+        elif k.isdigit() and k != "0" and int(k) <= len(self.nav):
+            self.navigate(self.nav[int(k) - 1][0])
 
     def shortcuts_dialog(self, e=None):
         P = self.P
@@ -741,7 +848,8 @@ class App:
                                      bgcolor=P.surface2, border=ft.Border.all(1, P.border), border_radius=6,
                                      padding=ft.Padding.symmetric(horizontal=8, vertical=3), width=96),
                         ft.Text(_(what), size=13.5, color=P.text, expand=True)], spacing=12)
-                for k, what in self.SHORTCUTS]
+                for k, what in self.SHORTCUTS
+                if not self.business or k in ("Ctrl+Z", "Ctrl+1 … 9", "Enter", "Esc", "F1")]
         self.dialog(_("Keyboard shortcuts"), ft.Column(rows, spacing=10, tight=True),
                     [ft.TextButton(_("Close"), on_click=self.close_dialog)], icon=ft.Icons.KEYBOARD_ROUNDED, width=440)
 

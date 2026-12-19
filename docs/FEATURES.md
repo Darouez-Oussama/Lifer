@@ -9,6 +9,7 @@ brackets, so you can check it.
 - [Daily work](#daily-work): Today, check-in, focus timer, logging, inbox, search
 - [Scoring and motivation](#scoring-and-motivation): the daily report, credits, levels, badges, habits, the weekly review
 - [Views](#views): dashboard, calendar, statistics
+- [Accounts](#accounts-accountspy): several personal and business accounts side by side
 - [Your data](#your-data): cloud sync, backups, calendar export, notifications, languages
 - [Troubleshooting](#troubleshooting)
 
@@ -266,6 +267,23 @@ consistency heat map, estimate accuracy, and goal health. Choose 7, 14 or 30 day
 
 ### Reports
 The frozen report of each past day, with every task's status, the sessions against the schedule, and the credits earned.
+
+---
+
+## Accounts *(accounts.py)*
+
+One Lifer can hold as many accounts as you like. Open the switcher from the account name in the menu (**More** on a
+phone), or manage accounts in **Settings → Accounts**.
+
+- A **personal** account is the life planner described above. A **business** account is the business manager.
+- Each account has its own data, settings, backups, cloud database and reminders. Nothing is shared between accounts.
+- Data from before accounts existed becomes the first account. Its file does not move.
+- A new account starts with the theme and language in use. Lifer reopens the account you used last.
+- With several accounts, reminders of all of them keep coming, with the account's name in the title.
+- **Removing** an account asks for its name and moves its files to the `deleted` folder in the data folder. Its cloud
+  database is not touched. The last account, and the account that is open, cannot be removed.
+- A cloud database serves one account: connecting one that belongs to another account on this device, or to the
+  other kind of account, is refused before anything is written to it.
 
 ---
 

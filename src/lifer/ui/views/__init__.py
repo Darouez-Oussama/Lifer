@@ -2,6 +2,8 @@
 from . import (calendar_view, dashboard, habits_view, inbox_view, reports, review, rewards, schedule, settings,
                stats_view, tasks_view, today)
 
+from ..business import dashboard as business_dashboard
+
 REGISTRY = {
     "dashboard": dashboard.view,
     "today": today.view,
@@ -14,5 +16,9 @@ REGISTRY = {
     "reports": reports.view,
     "stats": stats_view.view,
     "rewards": rewards.view,
+    "settings": settings.view,
+}
+BUSINESS = {  # the screens of a business account
+    "dashboard": business_dashboard.view,
     "settings": settings.view,
 }

@@ -68,11 +68,12 @@ class Reminder:
 
 
 def upcoming(db: Database, since: Optional[datetime] = None, days: int = 7) -> list[Reminder]:
-    """Reminders due after `since` within the next `days` days."""
+    """Reminders due after `since` within the next `days` days, in the language in use."""
+    if db.business:
+        return []
     from . import coach, habits, tracking
     from .planner import project
     from .tasks import Tree
-    i18n.load(db)  # the helper process has no UI: use this device's language
     since = since or datetime.now()
     if pref(db, "notif_enabled") != "1":
         return []
@@ -162,11 +163,36 @@ def upcoming(db: Database, since: Optional[datetime] = None, days: int = 7) -> l
     return sorted((r for r in out if r.when > since), key=lambda r: r.when)
 
 
+def for_account(items: list[Reminder], book, acc) -> list[Reminder]:
+    """Reminders of one account among several: keys that cannot collide, and its name in the title."""
+    from .accounts import MAIN
+    many = len(book.accounts) > 1
+    return [Reminder(r.key if acc.id == MAIN else f"{acc.id}:{r.key}", r.when,
+                     f"{book.title(acc)} · {r.title}" if many else r.title, r.body) for r in items]
+
+
+def of_accounts(book, db: Database, days: int = 7) -> list[Reminder]:
+    """The reminders of every account. `db`: the active account's open database."""
+    out: list[Reminder] = []
+    for acc in list(book.accounts):
+        other = None
+        try:
+            other = None if acc.id == book.active_id else book.open(acc.id)
+            out += for_account(upcoming(other or db, days=days), book, acc)
+        except Exception:  # one broken account must not silence the others
+            traceback.print_exc()
+        finally:
+            if other is not None:
+                other.close()
+    return sorted(out, key=lambda r: r.when)
+
+
 # ---------------------------------------------------------------------------
 # Android: schedule in the system
 # ---------------------------------------------------------------------------
-async def schedule_android(notifications, db: Database, days: int = 7) -> int:
-    """Replace the pending notifications with the next `days` days of reminders."""
+async def schedule_android(notifications, db: Database, days: int = 7, book=None) -> int:
+    """Replace the pending notifications with the next `days` days of reminders, of every account in `book`
+    (`db` is the open account)."""
     import flet_notifications as ftn
     exact = False
     try:
@@ -175,7 +201,7 @@ async def schedule_android(notifications, db: Database, days: int = 7) -> int:
         pass
     mode = ftn.AndroidScheduleMode.EXACT_ALLOW_WHILE_IDLE if exact else ftn.AndroidScheduleMode.INEXACT_ALLOW_WHILE_IDLE
     await notifications.cancel_all_pending()
-    items = upcoming(db, days=days)[:400]
+    items = (of_accounts(book, db, days) if book else upcoming(db, days=days))[:400]
     for r in items:
         await notifications.schedule(r.id, when=r.when, title=r.title, body=r.body, schedule_mode=mode)
     return len(items)
@@ -204,7 +230,8 @@ def notify_desktop(title: str, body: str, icon: Optional[str] = None) -> bool:
 
 
 def run_notifier(icon: Optional[str] = None, once: bool = False) -> None:
-    """Background loop sending desktop notifications (reads the same database as the app)."""
+    """Background loop sending desktop notifications (reads the same databases as the app)."""
+    from .accounts import AccountBook
     folder = data_dir()
     pid_file = folder / "notifier.pid"
     if _alive(pid_file):
@@ -216,16 +243,28 @@ def run_notifier(icon: Optional[str] = None, once: bool = False) -> None:
         sent: dict[str, str] = json.loads(state_file.read_text()) if state_file.exists() else {}
     except ValueError:
         sent = {}
-    db = Database()
+    book = AccountBook(folder, write=False)
+    open_dbs: dict[str, Database] = {}
     last_sync = 0.0
     try:
         while True:
             try:
                 now = datetime.now()
-                for r in upcoming(db, since=now - timedelta(minutes=15), days=1):
-                    if r.when <= now and r.key not in sent:
-                        notify_desktop(r.title, r.body, icon)
-                        sent[r.key] = now.isoformat()
+                book.reload()  # accounts may have been added, renamed or removed in the app
+                for gone in set(open_dbs) - {a.id for a in book.accounts}:
+                    open_dbs.pop(gone).close()
+                for acc in book.accounts:
+                    try:
+                        if acc.id not in open_dbs:
+                            open_dbs[acc.id] = book.open(acc.id)
+                        db = open_dbs[acc.id]
+                        i18n.load(db)  # no UI here: use the account's language
+                        for r in for_account(upcoming(db, since=now - timedelta(minutes=15), days=1), book, acc):
+                            if r.when <= now and r.key not in sent:
+                                notify_desktop(r.title, r.body, icon)
+                                sent[r.key] = now.isoformat()
+                    except Exception:
+                        traceback.print_exc()
                 cutoff = (now - timedelta(days=3)).isoformat()
                 sent = {k: v for k, v in sent.items() if v >= cutoff}
                 state_file.write_text(json.dumps(sent))
@@ -233,15 +272,18 @@ def run_notifier(icon: Optional[str] = None, once: bool = False) -> None:
                 if time.monotonic() - last_sync > 900 and not _alive(folder / "app.pid"):
                     last_sync = time.monotonic()
                     from .sync import CloudSync
-                    cs = CloudSync(db)
-                    if cs.configured:
-                        cs.sync_once()
+                    for db in open_dbs.values():
+                        cs = CloudSync(db)
+                        if cs.configured:
+                            cs.sync_once()
             except Exception:
                 traceback.print_exc()
             if once:
                 break
             time.sleep(30)
     finally:
+        for db in open_dbs.values():
+            db.close()
         try:
             if pid_file.read_text().strip() == str(os.getpid()):
                 pid_file.unlink()

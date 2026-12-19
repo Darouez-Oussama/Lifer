@@ -12,6 +12,15 @@ from .db import Database, d2s
 from .tasks import Tree, create_task, set_status_raw
 
 
+def seed_accounts(book) -> None:
+    """Fill the first account of the demo data folder."""
+    db = book.open(book.accounts[0].id)
+    try:
+        seed(db)
+    finally:
+        db.close()
+
+
 def seed(db: Database) -> None:
     if db.one("SELECT 1 FROM tasks LIMIT 1"):
         return
