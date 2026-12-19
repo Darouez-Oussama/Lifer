@@ -53,6 +53,18 @@ def test_taxes_on_top_included_fixed_and_compound():
     assert (t.net, t.tax) == (7500, 1500)
 
 
+def test_a_stamp_duty_is_charged_once_per_document():
+    vat, inc = Tax(1, "VAT", 19000), Tax(2, "Incl", 19000, included=True)
+    stamp, levy = Tax(5, "Stamp", 1000, kind="document"), Tax(4, "Levy", 10000, compound=True)
+    t = compute([Line(1000, 10000 * 100, taxes=[vat, stamp]), Line(2000, 5000 * 100, taxes=[stamp, vat])])
+    assert (t.net, t.tax, t.total) == (20000, 3800 + 1000, 24800)               # 1.000 TND once, not twice
+    assert [x[2] for x in t.taxes] == [3800, 1000] and t.taxes[1][1] == 0         # its base is 0
+    t = compute([Line(1000, 11900 * 100, taxes=[stamp, inc, levy])])            # included and compound unaffected
+    assert (t.net, t.total) == (10000, 11900 + 1000 + 1190)
+    t = compute([Line(1000, 10000 * 100, taxes=[vat])])
+    assert t.tax == 1900 and not [x for x in t.taxes if x[0].kind == "document"]
+
+
 def test_cents_always_add_up():
     vat, inc = Tax(1, "VAT", 19000), Tax(2, "Incl", 5500, included=True)
     t = compute([Line(1000, 33 * 100, taxes=[vat]) for _i in range(3)])           # 3 x 0.0627 = 0.1881
@@ -516,6 +528,27 @@ def test_profit_and_balance_sheet_with_a_loss(shop):
     assert sum(i for _m, i, _o in ledger.months(db, 24)) == 10000
 
 
+def test_stamp_duty_in_the_books_and_the_tax_report(shop):
+    db = shop
+    stamp = core.save_tax(db, "Stamp", 1000, "document", included=True, compound=True)
+    assert core.tax_map(db)[stamp].included is False                             # a stamp is always on top
+    inv = make(db, "invoice", db.ann, (db.work, 1, None), (db.work, 2, None), issue=False)
+    rows = [{**docs.line_dict(r), "tax_ids": [db.vat, stamp]} for r in docs.lines(db, inv)]
+    docs.save_draft(db, "invoice", rows, doc_id=inv, contact_id=db.ann)
+    docs.issue(db, inv)
+    d = docs.doc(db, inv)
+    assert (d["net"], d["tax"], d["total"]) == (15000, 3000 + 1000, 19000)
+    assert sum(r["tax"] for r in docs.lines(db, inv)) == d["tax"]
+    cn = docs.convert(db, inv)                                                    # a credit note starts without the stamp
+    assert all(stamp not in docs.line_dict(r)["tax_ids"] for r in docs.lines(db, cn))
+    docs.delete_draft(db, cn)
+    core.save_tax(db, "Timbre fiscal", 1000, "document", tax_id=stamp)           # renamed: still one row
+    ledger.add_expense(db, db.bank, "6080", 3000, tax_id=stamp)
+    r = ledger.tax_report(db, T - timedelta(days=1), T)
+    assert r["sales"][-1] == ("Timbre fiscal", 0, 1000, "document") and r["purchases"] == [("Timbre fiscal", 0, 1000, "document")]
+    assert r["to_pay"] == -(balance(db, core.TAX_OUT) + balance(db, core.TAX_IN)) == 3000
+
+
 def test_tax_report_and_aged_balances(shop):
     db = shop
     inv = make(db, "invoice", db.ann, (db.work, 4, None), day=T - timedelta(days=100), due=T - timedelta(days=45))
@@ -528,7 +561,8 @@ def test_tax_report_and_aged_balances(shop):
     make(db, "bill", db.sup, (db.lamp, 1, 10_00_00))
     ledger.add_expense(db, db.bank, "6000", 1200, tax_id=db.vat)
     r = ledger.tax_report(db, T - timedelta(days=120), T)
-    assert r["sales"] == [("VAT 20%", 20000, 4000)] and r["purchases"] == [("VAT 20%", 2000, 400)] and r["to_pay"] == 3600
+    assert r["sales"] == [("VAT 20%", 20000, 4000, "percent")] and r["purchases"] == [("VAT 20%", 2000, 400, "percent")]
+    assert r["to_pay"] == 3600
     assert r["to_pay"] == -(balance(db, core.TAX_OUT) + balance(db, core.TAX_IN))
     docs.pay(db, "customer", db.bank, 500, contact_id=db.ann)
     a = ledger.aged(db, "customer")

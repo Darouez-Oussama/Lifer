@@ -235,7 +235,7 @@ def document(db: Database, doc_id: int) -> bytes:
     rows, any_discount = [], any(r["discount"] for r in docs.lines(db, doc_id))
     for r in docs.lines(db, doc_id):
         rate = " + ".join(money.fmt_rate(tx[i].rate) if tx[i].kind == "percent" else tx[i].name
-                          for i in core.ids(r["tax_ids"]) if i in tx)
+                          for i in core.ids(r["tax_ids"]) if i in tx and tx[i].kind != "document")
         rows.append([r["description"], f"{money.fmt_qty(r['qty'])} {r['unit']}".strip(), cur.fmt_price(r["price"])]
                     + ([money.fmt_rate(r["discount"]) if r["discount"] else ""] if any_discount else [])
                     + [rate, cur.fmt(r["net"], False)])

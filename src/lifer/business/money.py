@@ -109,8 +109,8 @@ def amount_of(qty: int, price: int) -> int:
 class Tax:
     id: int
     name: str
-    rate: int                  # percent x 1000, or money per unit for kind "fixed"
-    kind: str = "percent"
+    rate: int                  # percent x 1000, or money: per unit for kind "fixed", once per document for "document"
+    kind: str = "percent"      # percent | fixed | document
     included: bool = False
     compound: bool = False
 
@@ -148,7 +148,10 @@ def compute(lines: Iterable[Line]) -> Totals:
     """Fill net and tax of each line and return the document's totals.
 
     Each tax is rounded once for the whole document and then spread over its lines, so the lines always add up to
-    the totals. A tax included in the price never changes what the customer pays."""
+    the totals. A tax included in the price never changes what the customer pays.
+
+    A "document" tax (a stamp duty) is charged once per document when any line carries it, and booked on the first
+    such line. It is never included in prices and no other tax is charged on it (its base is 0)."""
     lines = list(lines)
     exact: dict[int, list] = {}          # tax id -> [(line index, exact amount, exact base)]
     taxes: dict[int, Tax] = {}
@@ -157,7 +160,12 @@ def compute(lines: Iterable[Line]) -> Totals:
         g = rnd(Fraction(ln.qty * ln.price, QTY * PRICE) * Fraction(PERCENT - ln.discount, PERCENT))
         gross.append(g)
         ln.by_tax = {}
-        ordered = sorted(ln.taxes, key=lambda t: not t.included)   # included first; otherwise keep the order
+        for t in ln.taxes:
+            if t.kind == "document" and t.id not in exact:
+                taxes[t.id] = t
+                exact[t.id] = [(n, Fraction(t.rate), Fraction(0))]
+        ordered = sorted((t for t in ln.taxes if t.kind != "document"), key=lambda t: not t.included)
+        # included first; otherwise keep the order
         # every tax is a*x + b, with x the amount before tax
         parts, sa, sb = [], Fraction(0), Fraction(0)
         ia = ib = Fraction(0)
@@ -184,6 +192,7 @@ def compute(lines: Iterable[Line]) -> Totals:
             if taxes[tid].included:
                 included[n] += amt
         summary.append((taxes[tid], rnd(sum((b for _n, _a, b in rows), Fraction(0))), sum(amounts)))
+    summary.sort(key=lambda s: s[0].kind == "document")   # a stamp duty comes after the other taxes
     for n, ln in enumerate(lines):
         ln.net = gross[n] - included[n]
         ln.tax = sum(ln.by_tax.values())

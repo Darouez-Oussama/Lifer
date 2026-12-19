@@ -381,6 +381,10 @@ def convert(db: Database, doc_id: int) -> int:
     if d["kind"] in (QUOTE, ORDER):
         for r in rows:
             r["account"] = ""        # decided when the new document is issued
+    else:                            # a credit note or refund: a stamp duty is not charged back unless you add it
+        stamps = {t.id for t in core.taxes(db, active=False) if t.kind == "document"}
+        for r in rows:
+            r["tax_ids"] = [i for i in r["tax_ids"] if i not in stamps]
     today = date.today()
     return save_draft(db, to, rows, contact_id=d["contact_id"], day=today,
                       due=due_for(db, d["contact_id"], today) if to in (INVOICE, BILL) else None,

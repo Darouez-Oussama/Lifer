@@ -1659,4 +1659,10 @@ T = {
     'Monday to Saturday': 'Du lundi au samedi',
     'Working week': 'Semaine de travail',
     'Payroll for part of a month, unpaid leave and the length of a leave count these days.': "La paie d'un mois incomplet, les congés sans solde et la durée d'un congé comptent ces jours.",
+    'Charged once on each document that has it, like a stamp duty. No other tax is charged on it.': "Comptée une seule fois sur chaque document qui l'a, comme un droit de timbre. Aucune autre taxe ne s'y applique.",
+    'Amount per document ({0})': 'Montant par document ({0})',
+    'Per unit': 'Par unité',
+    'Per document': 'Par document',
+    '{0} per unit': '{0} par unité',
+    '{0} per document': '{0} par document',
 }

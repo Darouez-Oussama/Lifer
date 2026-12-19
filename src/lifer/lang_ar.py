@@ -1659,4 +1659,10 @@ T = {
     'Monday to Saturday': 'من الاثنين إلى السبت',
     'Working week': 'أسبوع العمل',
     'Payroll for part of a month, unpaid leave and the length of a leave count these days.': 'تُحتسب هذه الأيام في راتب جزء من الشهر والإجازة غير المدفوعة ومدة الإجازة.',
+    'Charged once on each document that has it, like a stamp duty. No other tax is charged on it.': 'تُحتسب مرة واحدة على كل مستند يحملها، مثل رسم الطابع. ولا تُفرض عليها أي ضريبة أخرى.',
+    'Amount per document ({0})': 'المبلغ لكل مستند ({0})',
+    'Per unit': 'لكل وحدة',
+    'Per document': 'لكل مستند',
+    '{0} per unit': '{0} لكل وحدة',
+    '{0} per document': '{0} لكل مستند',
 }

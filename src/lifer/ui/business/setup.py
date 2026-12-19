@@ -140,9 +140,14 @@ def tax_form(app, t: money.Tax | None = None):
     compound = ft.Switch(label=_("Also charged on the taxes before it"), value=bool(t and t.compound),
                          active_color=P.accent)
 
+    hint = muted(P, _("Charged once on each document that has it, like a stamp duty. No other tax is charged on it."), 12)
+
     def label():
-        rate.label = _("Rate in %") if st["kind"] == "percent" else _("Amount per unit ({0})", cur.code)
+        rate.label = {"percent": _("Rate in %"), "fixed": _("Amount per unit ({0})", cur.code),
+                      "document": _("Amount per document ({0})", cur.code)}[st["kind"]]
         compound.visible = st["kind"] == "percent"
+        included.visible = st["kind"] != "document"
+        hint.visible = st["kind"] == "document"
 
     def pick(e):
         st["kind"] = next(iter(e.control.selected))
@@ -155,8 +160,8 @@ def tax_form(app, t: money.Tax | None = None):
         core.save_tax(app.db, name.value, v, st["kind"], included.value,
                       bool(compound.value) and st["kind"] == "percent", t.id if t else None)
     form(app, _("Edit tax") if t else _("New tax"), [
-        segmented(P, [("percent", _("Percentage")), ("fixed", _("Fixed amount"))], st["kind"], pick), name, rate, included,
-        compound, muted(P, _("A change applies to new documents. What you already issued keeps its taxes."), 12)], save,
+        segmented(P, [("percent", _("Percentage")), ("fixed", _("Per unit")), ("document", _("Per document"))], st["kind"],
+                  pick), name, rate, hint, included, compound, muted(P, _("A change applies to new documents. What you already issued keeps its taxes."), 12)], save,
         icon=ft.Icons.PERCENT_ROUNDED, width=440)
 
 
@@ -171,7 +176,8 @@ def money_card(app) -> ft.Control:
              lambda: core.set_currency(db, code.value, int(dec.value)), width=420)
 
     def tax_row(t):
-        what = money.fmt_rate(t.rate) if t.kind == "percent" else cur.fmt(t.rate)
+        what = money.fmt_rate(t.rate) if t.kind == "percent" else _("{0} per unit", cur.fmt(t.rate)) if t.kind == "fixed" \
+            else _("{0} per document", cur.fmt(t.rate))
         return line(P, t.name, what + (" · " + _("included in prices") if t.included else ""), trailing=[
             icon_btn(P, ft.Icons.DELETE_OUTLINE_ROUNDED, lambda e: drop(t), _("Remove"))], on_click=lambda e: tax_form(app, t))
 

@@ -148,6 +148,9 @@ def set_account_active(db: Database, code: str, on: bool) -> None:
 
 
 # ---------------------------------------------------------------- taxes
+TAX_KINDS = ("percent", "fixed", "document")   # a percentage, an amount per unit, an amount once per document
+
+
 def _tax(r) -> Tax:
     return Tax(r["id"], r["name"], r["rate"], r["kind"], bool(r["included"]), bool(r["compound"]))
 
@@ -166,8 +169,10 @@ def save_tax(db: Database, name: str, rate: Optional[int], kind: str = "percent"
     name = (name or "").strip()
     if not name:
         raise ValueError(_("Give it a name."))
-    if rate is None or rate < 0 or (kind == "percent" and rate > 1_000_000) or kind not in ("percent", "fixed"):
+    if rate is None or rate < 0 or (kind == "percent" and rate > 1_000_000) or kind not in TAX_KINDS:
         raise ValueError(_("Not a valid number"))
+    if kind == "document":            # a stamp duty: on top of the total, never on other taxes
+        included = compound = False
     vals = (name, kind, rate, int(included), int(compound))
     if tax_id:
         db.x("UPDATE biz_taxes SET name=?, kind=?, rate=?, included=?, compound=? WHERE id=?", (*vals, tax_id))

@@ -203,12 +203,12 @@ def taxes(app) -> list[ft.Control]:
 
     def data():
         return f"taxes-{a}-{b}.csv", [_("Type"), _("Tax"), _("Amount taxed"), _("Tax amount")], [
-            (t, n, cur.plain(x), cur.plain(y)) for t, part in ((_("Sales"), r["sales"]), (_("Purchases"), r["purchases"]))
-            for n, x, y in part]
+            (t, n, "" if k == "document" else cur.plain(x), cur.plain(y))
+            for t, part in ((_("Sales"), r["sales"]), (_("Purchases"), r["purchases"])) for n, x, y, k in part]
 
     def part(title, rows, total):
         return [section(P, title), table(P, [_("Tax"), _("Amount taxed"), _("Tax amount")], [
-            [n, cur.fmt(x, False), cur.fmt(y, False)] for n, x, y in rows], [None, 110, 110], [_("Total"), "", cur.fmt(total, False)])]
+            [n, "—" if k == "document" else cur.fmt(x, False), cur.fmt(y, False)] for n, x, y, k in rows], [None, 110, 110], [_("Total"), "", cur.fmt(total, False)])]
     return [ft.Row([ft.Container(period_bar(app), expand=True), export_btn(app, data)]), card(P, ft.Column(
         part(_("Tax on your sales"), r["sales"], r["sales_total"]) +
         part(_("Tax on your purchases"), r["purchases"], r["purchases_total"]) + [

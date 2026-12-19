@@ -33,6 +33,8 @@ def split_tax(amount: int, tax: Optional[Tax]) -> tuple[int, int]:
     """(net, tax) of an amount paid that contains the tax."""
     if tax is None:
         return amount, 0
+    if tax.kind == "document":
+        return amount - tax.rate, tax.rate
     t = compute([Line(1000, amount * 100, taxes=[Tax(tax.id, tax.name, tax.rate, tax.kind, included=True)])])
     return t.net, t.tax
 
@@ -216,22 +218,36 @@ def balance_sheet(db: Database, on: date) -> dict:
 
 
 def tax_report(db: Database, start: date, end: date) -> dict:
-    """Tax on sales and on purchases per tax, as (name, taxed amount, tax), and the difference to pay."""
+    """Tax on sales and on purchases per tax, as (name, taxed amount, tax, kind), and the difference to pay.
+
+    Rows are per tax (by id), so renaming a tax keeps one row, shown with its current name. "kind" is percent, fixed or
+    document; a document tax (stamp duty) has no taxed amount."""
+    known = {t.id: t for t in core.taxes(db, active=False)}
+
+    def add(out: dict, tid, name, kind, base, amount):
+        t = known.get(tid)
+        x = out.setdefault(tid, [t.name if t else name, 0, 0, t.kind if t else kind])
+        x[1] += base
+        x[2] += amount
+
     def rows(kinds, back):
-        return {r["name"]: [r["b"], r["t"]] for r in db.q(
-            "SELECT t.name, sum(CASE WHEN d.kind=? THEN -t.base ELSE t.base END) b, "
-            "sum(CASE WHEN d.kind=? THEN -t.amount ELSE t.amount END) t FROM biz_doc_taxes t JOIN biz_docs d ON d.id=t.doc_id "
-            f"WHERE d.status='issued' AND d.kind IN ('{kinds[0]}','{kinds[1]}') AND d.date BETWEEN ? AND ? "
-            "GROUP BY t.name ORDER BY t.name", (back, back, d2s(start), d2s(end)))}
+        out: dict = {}
+        for r in db.q("SELECT t.tax_id, max(t.name) name, max(t.kind) kind, sum(CASE WHEN d.kind=? THEN -t.base ELSE t.base END) b, "
+                      "sum(CASE WHEN d.kind=? THEN -t.amount ELSE t.amount END) t FROM biz_doc_taxes t JOIN biz_docs d "
+                      f"ON d.id=t.doc_id WHERE d.status='issued' AND d.kind IN ('{kinds[0]}','{kinds[1]}') AND d.date BETWEEN ? "
+                      "AND ? GROUP BY t.tax_id", (back, back, d2s(start), d2s(end))):
+            add(out, r["tax_id"], r["name"], r["kind"], r["b"], r["t"])
+        return out
     sales, buys = rows(("invoice", "credit"), "credit"), rows(("bill", "refund"), "refund")
-    for r in db.q("SELECT tax_name, sum(net) b, sum(tax) t FROM biz_expenses WHERE tax_id IS NOT NULL AND date BETWEEN ? AND ? "
-                  "GROUP BY tax_name", (d2s(start), d2s(end))):
-        x = buys.setdefault(r["tax_name"], [0, 0])
-        x[0] += r["b"]
-        x[1] += r["t"]
-    s, b = sum(v[1] for v in sales.values()), sum(v[1] for v in buys.values())
-    return {"sales": [(k, *v) for k, v in sales.items()], "purchases": [(k, *v) for k, v in buys.items()],
-            "sales_total": s, "purchases_total": b, "to_pay": s - b}
+    for r in db.q("SELECT tax_id, max(tax_name) name, sum(net) b, sum(tax) t FROM biz_expenses WHERE tax_id IS NOT NULL "
+                  "AND date BETWEEN ? AND ? GROUP BY tax_id", (d2s(start), d2s(end))):
+        t = known.get(r["tax_id"])
+        add(buys, r["tax_id"], r["name"], t.kind if t else "percent", 0 if t and t.kind == "document" else r["b"], r["t"])
+
+    def listed(out: dict) -> list[tuple]:
+        return sorted((tuple(v) for v in out.values()), key=lambda v: (v[3] == "document", v[0].casefold()))
+    s, b = sum(v[2] for v in sales.values()), sum(v[2] for v in buys.values())
+    return {"sales": listed(sales), "purchases": listed(buys), "sales_total": s, "purchases_total": b, "to_pay": s - b}
 
 
 AGES = (0, 30, 60, 90)
