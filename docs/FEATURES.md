@@ -10,6 +10,7 @@ brackets, so you can check it.
 - [Scoring and motivation](#scoring-and-motivation): the daily report, credits, levels, badges, habits, the weekly review
 - [Views](#views): dashboard, calendar, statistics
 - [Accounts](#accounts-accountspy): several personal and business accounts side by side
+- [Business accounts](#business-accounts-business): sales, purchases, stock, accounting, staff
 - [Your data](#your-data): cloud sync, backups, calendar export, notifications, languages
 - [Troubleshooting](#troubleshooting)
 
@@ -287,6 +288,75 @@ phone), or manage accounts in **Settings → Accounts**.
 
 ---
 
+## Business accounts *(business/)*
+
+A business account is a small ERP for one owner: sales, purchases, stock, accounting and staff, in one currency.
+Amounts are whole numbers of the currency's smallest unit, so nothing is ever off by a rounding error. Try it with
+`./run.sh --demo`, which includes a sample business.
+
+### Setup, contacts and products *(core.py)*
+- The first opening asks for the name, currency, usual tax, and whether you use a bank account. The currency can't change
+  once an amount is recorded. Company details, logo, taxes, payment terms and number prefixes are in Settings.
+- **Taxes** are a percentage or a fixed amount per unit, added to the price or included in it, and can be charged on the taxes
+  before them.
+- **Contacts** are customers, suppliers or both. A contact's page shows what is owed both ways, their documents and payments.
+- **Products** can have their stock tracked; **services** cannot. Anything already used is archived instead of deleted.
+
+### Sales and purchases *(docs.py)*
+
+| Document | Becomes | Effect when issued |
+|---|---|---|
+| Quote | Invoice | none |
+| Invoice | Credit note | income, tax, stock out |
+| Credit note | – | takes back (part of) an invoice, stock in |
+| Purchase order | Supplier bill | none |
+| Supplier bill | Supplier refund | expense or stock in, tax |
+| Supplier refund | – | takes back (part of) a bill, stock out |
+
+- A document is a **draft** until you **issue** it. Issuing gives the number (`INV-2026-0001`: one series per kind and year of
+  the document's date) and locks it. Quotes and orders can be reopened as long as nothing was made from them.
+- A quote can't be invoiced, nor an invoice credited, for more than its quantities. Partial invoices are fine.
+- **Stock moves when the invoice or bill is issued.** There are no separate delivery notes.
+- **Payments** can be partial, cover several documents (oldest first), or exceed what is owed: the rest is kept as an
+  **advance** to use later. Credit notes can be used on another invoice or paid back.
+- What will never be paid can be given up (it becomes a loss). A wrong payment or expense is **cancelled by an opposite
+  record**; nothing in the books is ever edited or erased.
+- **Expenses** are for what is paid on the spot. Use a bill for goods that go into your stock or when you pay later.
+- Every document exports as a **PDF**, in the language of the app (Arabic is laid out right to left).
+
+### Stock
+- Goods leave at their **average cost**, frozen at that moment. Beyond what is in stock, the product's usual buying price is used.
+- Count the shelf, record a loss, take goods for yourself, or enter what you had at the start. At or below the alert level a product
+  shows on the dashboard, and **Order what is low** prepares a purchase order.
+
+### Cash and accounting *(ledger.py)*
+- **Cash and bank:** balances, transfers, owner's money in and out, loans, tax paid. Tick a bank account's movements against the
+  statement to find what is missing.
+- **Reports:** profit and loss, balance sheet, who owes what by age (not due, 1–30, 31–60, 61–90, over 90 days), tax on
+  sales and purchases by invoice date, and the journal. All export to CSV.
+- **Entries by hand** need equal debits and credits. They can't touch the customers, suppliers and stock accounts, which only
+  documents, payments and counts change.
+- **Closing a period** refuses anything dated in it. Drafts must be issued or deleted first. You can reopen it later.
+- **Before Lifer:** enter opening money, stock and unpaid invoices. They go to "Opening balances", not to this year's result.
+
+### Staff *(hr.py)*
+- Employees with a monthly gross salary and yearly paid leave. Leave is counted Monday to Friday, in half days if needed.
+- **Payroll:** prepare the month, check the payslips, issue, then record what you paid. Salary is reduced for unpaid leave and for a
+  month that someone joined or left, by working days.
+- Deductions and employer contributions are percentages of the gross pay or fixed amounts that **you** define. Lifer knows no
+  country's payroll, tax or invoicing law: check the rules with an accountant.
+
+### Two devices
+- Each extra synced device numbers in its own series (`INV-B-2026-0001`), so two devices never give the same number offline.
+- After a sync Lifer checks the books and shows **To check in your books** on the dashboard when, for example, the same invoice was
+  paid twice on two devices or a record arrived in a closed period. It warns and changes nothing.
+
+### Not included
+Employee logins, several currencies in one business, recurring invoices, electronic invoicing, bank connections, depreciation, a
+till with a barcode reader.
+
+---
+
 ## Your data
 
 ### Where it is stored *(db.data_dir)*
@@ -343,6 +413,8 @@ You can turn each kind on or off in Settings → Notifications:
 - the weekly review on Sunday
 - habits not done yet today (20:00)
 - Pomodoro break / back-to-focus alerts
+
+In a business account: invoices on the day they become overdue, and supplier bills the day before they are due (09:00).
 
 **When the app is closed:**
 - **Android:** the next 7 days of reminders are scheduled in the system each time the app opens or your data changes.

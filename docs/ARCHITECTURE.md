@@ -9,6 +9,7 @@ the app does from a user's point of view, read [FEATURES.md](FEATURES.md).
 - [The life of a day](#the-life-of-a-day)
 - [From a goal to a daily plan](#from-a-goal-to-a-daily-plan)
 - [Storage and immutability](#storage-and-immutability)
+- [Business accounts](#business-accounts)
 - [Cloud sync](#cloud-sync)
 - [Reminders and background work](#reminders-and-background-work)
 - [Translations](#translations)
@@ -78,6 +79,12 @@ tests run without a window.
 | `src/lifer/backup.py` | Daily automatic backup (14 kept) |
 | `src/lifer/sync.py` | Turso client (Hrana over HTTP) and the `CloudSync` engine |
 | `src/lifer/demo.py` | Three weeks of realistic sample data for `--demo` |
+| `src/lifer/business/schema.py`, `money.py`, `core.py` | Tables, locks and views of a business; whole-number amounts and taxes; settings, contacts, products, ledger accounts |
+| `src/lifer/business/docs.py` | Quotes, invoices, orders, bills, credit notes: drafts, issuing, numbers, stock cost, payments |
+| `src/lifer/business/ledger.py` | Expenses, transfers, entries by hand, closing, reports, CSV, the check of the books |
+| `src/lifer/business/hr.py` | Employees, leave, payroll |
+| `src/lifer/business/pdf.py`, `arabic.py` | PDF documents and payslips; Arabic letter joining and text direction |
+| `src/lifer/business/demo.py` | The sample business for `--demo` |
 | `src/lifer/i18n.py`, `lang_fr.py`, `lang_ar.py` | Translation lookup, localized dates and durations, French and Arabic texts |
 | `src/lifer/ui/app.py` | The `App` shell: navigation (sidebar or bottom bar), theme, keyboard shortcuts, undo, toasts, celebrations, the 1-second tick loop |
 | `src/lifer/ui/accounts_ui.py` | Account switcher, forms and the Accounts card |
@@ -276,6 +283,48 @@ Every lock steps aside only while sync writes data that another device already a
 Flet runs event handlers on worker threads, and sync runs on its own thread. `Database` therefore keeps **one
 connection behind an `RLock`**. The file uses WAL mode, so the desktop notifier process can read while the app writes.
 
+## Business accounts
+
+`src/lifer/business/` holds the rules (no Flet), `src/lifer/ui/business/` the screens.
+
+```mermaid
+flowchart LR
+    quote[Quote] -->|convert| inv[Invoice] -->|convert| cn[Credit note]
+    order[Purchase order] -->|convert| bill[Supplier bill] -->|convert| ref[Supplier refund]
+    inv & cn & bill & ref --> moves[(biz_stock_moves)] --> stock[(biz_stock)]
+    adj[Stock adjustments] --> moves
+    pay[Payments] --> alloc[biz_allocations] --> bal[(biz_balances)]
+    inv & cn & bill & ref --> bal
+    inv & cn & bill & ref & pay & adj --> journal[(biz_journal)]
+    exp[Expenses, transfers] --> journal
+    entry[Entries by hand] --> journal
+    run[Payroll runs] --> journal
+    journal --> reports[Profit and loss, balance sheet,<br/>cash balances, taxes, months]
+```
+
+Round shapes are SQL **views**. Nothing that changes is stored as a running total, so two devices can't overwrite each other's
+totals, and the journal can't disagree with the documents.
+
+```mermaid
+flowchart TD
+    draft["Draft<br/>biz_docs.status = draft"] --> issue{"docs.issue()<br/>one transaction"}
+    issue -->|"no lines, no contact, more than<br/>the source document, closed period"| stop[Refused: the draft stays]
+    issue --> number["Number: highest seq of the kind,<br/>series and year + 1"] --> freeze["Copy contact, taxes, accounts<br/>and stock cost into the rows"] --> locked["Issued: triggers refuse<br/>any update or delete"]
+    locked -->|wrong| fix["Credit note, refund<br/>or opposite record"]
+```
+
+- **Scales** (`money.py`): money in the smallest unit, quantities × 1000, unit prices × 100 more than money, percentages × 1000. In the
+  journal a debit is above zero and a credit below.
+- **Views read only frozen values**, so changing a tax or a cost never rewrites history.
+- **Locks** (`schema.lock_triggers`) refuse changes to issued rows and anything dated in a closed period. Like `LOCK_TRIGGERS`, they
+  step aside only while sync writes (`_sync_state.applying`). Rows from another device are therefore never refused;
+  `ledger.problems()` looks for what that can break and the dashboard shows it.
+- **Document numbers have no UNIQUE constraint:** sync writes with `INSERT OR REPLACE`, which would delete the other document. Devices
+  get their own series instead (`docs.ensure_series`, table `biz_devices`).
+- **Reversals** are rows with opposite amounts and `reverses_id`. A closing is the latest row of `biz_closings`; reopening adds a row.
+- **PDF** (`pdf.py`) uses fpdf2 with small static fonts made by `packaging/make_pdf_fonts.py`. The usual shaping library has no Android
+  build, so `arabic.py` joins the letters itself. The fonts are bundled with `--add-data` in the desktop build scripts.
+
 ## Cloud sync
 
 ```mermaid
@@ -356,6 +405,7 @@ app itself is open.
 | `test_core.py` | Task tree, date layout, the planner, schedules and their locks, logs, reports and scoring, credits |
 | `test_features.py` | Planning helpers, habits, reminders, the desktop helper, backups, undo, data folder and database-file rename |
 | `test_accounts.py` | Account list, separate data, removal, cloud ownership, tables added by an update, reminders of several accounts |
+| `test_business.py` | Amounts and taxes, documents, payments, stock cost, reports, closing, payroll, PDF, numbering on two synced devices |
 | `test_i18n.py` | Every wrapped text has French and Arabic translations with the same placeholders |
 | `test_sync.py` | Sync between simulated devices against `hrana_mock.py`, a local stand-in for Turso's HTTP API |
 

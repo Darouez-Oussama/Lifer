@@ -25,6 +25,7 @@ from .planner import Capacity, fmt_min
 DEFAULT_PREFS = {
     "notif_enabled": "1", "notif_sessions": "1", "notif_session_end": "1", "notif_evening": "1",
     "notif_deadlines": "1", "notif_schedule": "1", "notif_review": "1", "notif_habits": "1",
+    "notif_invoices": "1", "notif_bills": "1",
     "notif_lead": "10", "notif_evening_at": "21:00", "notif_morning_at": "09:00", "notif_habits_at": "20:00",
 }
 PREF_LABELS = [
@@ -36,6 +37,7 @@ PREF_LABELS = [
     ("notif_review", N_("Weekly review on Sunday")),
     ("notif_habits", N_("Habits not done yet today")),
 ]
+BUSINESS_LABELS = [("notif_invoices", N_("Invoices that become overdue")), ("notif_bills", N_("Supplier bills due tomorrow"))]
 
 
 def pref(db: Database, key: str) -> str:
@@ -67,10 +69,33 @@ class Reminder:
         return zlib.crc32(self.key.encode()) & 0x7FFFFFFF
 
 
+def _business(db: Database, since: datetime, days: int) -> list[Reminder]:
+    """A business: invoices on the day they become overdue, and supplier bills the day before they are due."""
+    from .business import core, docs
+    if pref(db, "notif_enabled") != "1":
+        return []
+    cur, out, today = core.currency(db), [], date.today()
+    names = {c["id"]: c["name"] for c in core.contacts(db, active=False)}
+
+    def say(key, title, rows, when):
+        if rows:
+            text = ", ".join(f"{names.get(r['contact_id'], r['number'])} ({cur.fmt(r['balance'])})" for r in rows[:3])
+            out.append(Reminder(key, when, title, text + (f" +{len(rows) - 3}" if len(rows) > 3 else "")))
+    invoices = docs.open_docs(db, docs.INVOICE) if on(db, "notif_invoices") else []
+    bills = docs.open_docs(db, docs.BILL) if on(db, "notif_bills") else []
+    for i in range(days + 1):
+        d = today + timedelta(days=i)
+        when = _at(d, pref(db, "notif_morning_at"), "09:00")
+        say(f"bi:{d}", _("Invoices overdue since yesterday"), [r for r in invoices if r["due_date"] == str(d - timedelta(days=1))],
+            when)
+        say(f"bb:{d}", _("Supplier bills due tomorrow"), [r for r in bills if r["due_date"] == str(d + timedelta(days=1))], when)
+    return [r for r in out if r.when > since]
+
+
 def upcoming(db: Database, since: Optional[datetime] = None, days: int = 7) -> list[Reminder]:
     """Reminders due after `since` within the next `days` days, in the language in use."""
     if db.business:
-        return []
+        return _business(db, since or datetime.now(), days)
     from . import coach, habits, tracking
     from .planner import project
     from .tasks import Tree

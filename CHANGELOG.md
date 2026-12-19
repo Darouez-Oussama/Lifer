@@ -9,9 +9,18 @@ a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lif
 
 - **Accounts:** as many personal and business accounts as you like, each with its own data, settings, backups, cloud
   database and reminders.
+- **Business accounts:** quotes, invoices and credit notes with PDF export, purchase orders and supplier bills, expenses,
+  payments and advances, stock with average cost, cash and bank accounts, accounting reports with period closing and CSV
+  export, employees, leave and payroll. One currency per business, with your own taxes and payroll rules.
+- `--demo` also creates a sample business.
+
+### Dependencies
+
+- New: [fpdf2](https://github.com/py-pdf/fpdf2) (LGPL-3.0), for the PDF documents.
 
 ### Fixed
 
+- A reward whose title looked like one of the app's own sentences could be shown translated.
 - Cloud sync: a device that was updated now also receives rows of tables and columns the older version did not know.
 
 ## 1.0.1 (unreleased)

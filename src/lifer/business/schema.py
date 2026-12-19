@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS biz_allocations (
     credit_id   INTEGER,                       -- credit note or supplier refund being used up
     account     TEXT,                          -- write-off: the ledger account that takes the loss or gain
     amount      INTEGER NOT NULL,
+    reverses_id INTEGER,
     created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS ix_biz_alloc_doc ON biz_allocations(doc_id);
@@ -227,7 +228,7 @@ CREATE TABLE IF NOT EXISTS biz_closings (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     lock_date   TEXT NOT NULL,
     note        TEXT NOT NULL DEFAULT '',
-    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now'))
+    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now','localtime'))
 );
 -- Cash movements found on the bank statement.
 CREATE TABLE IF NOT EXISTS biz_cleared (

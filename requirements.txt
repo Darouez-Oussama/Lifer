@@ -3,3 +3,5 @@ flet[all]==1.1.4
 flet-notifications==1.1.4
 certifi
 tzdata
+# PDF invoices and payslips (LGPL-3.0)
+fpdf2==2.9.0

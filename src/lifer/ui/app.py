@@ -37,8 +37,13 @@ NAV = [
 ]
 BUSINESS_NAV = [
     ("dashboard", N_("Dashboard"), "SPACE_DASHBOARD_OUTLINED", "SPACE_DASHBOARD_ROUNDED"),
-    ("contacts", N_("Contacts"), "CONTACTS_OUTLINED", "CONTACTS_ROUNDED"),
+    ("sales", N_("Sales"), "SELL_OUTLINED", "SELL_ROUNDED"),
+    ("purchases", N_("Purchases"), "SHOPPING_CART_OUTLINED", "SHOPPING_CART_ROUNDED"),
     ("products", N_("Products"), "INVENTORY_2_OUTLINED", "INVENTORY_2_ROUNDED"),
+    ("contacts", N_("Contacts"), "CONTACTS_OUTLINED", "CONTACTS_ROUNDED"),
+    ("cash", N_("Cash and bank"), "ACCOUNT_BALANCE_OUTLINED", "ACCOUNT_BALANCE_ROUNDED"),
+    ("accounting", N_("Accounting"), "MENU_BOOK_OUTLINED", "MENU_BOOK_ROUNDED"),
+    ("staff", N_("Staff"), "BADGE_OUTLINED", "BADGE_ROUNDED"),
     ("settings", N_("Settings"), "SETTINGS_OUTLINED", "SETTINGS_ROUNDED"),
 ]
 MOBILE_MAIN = ["dashboard", "today", "tasks", "calendar"]  # default phone tabs (Settings lets you pick 4)
@@ -520,6 +525,11 @@ class App:
         """Another device changed data: show it."""
         try:
             self.refresh()
+            if self.business:
+                from ..business import ledger
+                if ledger.problems(self.db):
+                    self.toast(_("Two devices changed the same things. Look at “To check in your books” on the dashboard."),
+                               "warn")
         except Exception:
             traceback.print_exc()
 
@@ -599,6 +609,12 @@ class App:
 
     def navigate(self, route: str):
         self.route = route
+        if self.business:  # the menu shows the list again; a document being typed stays open
+            doc = self.state.get("doc")
+            if doc and not doc.pop("fresh", False) and doc["mode"] == "view":
+                self.state.pop("doc")
+            if not self.state.pop("contact_fresh", False):
+                self.state.pop("contact", None)
         self._tickers.clear()
         self._refresh_nav()
         self.show(route)

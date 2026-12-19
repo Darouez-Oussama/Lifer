@@ -5,7 +5,8 @@ import flet as ft
 
 from ...business import core, money
 from ...i18n import _
-from ..components import card, dropdown, empty, field, icon_btn, muted, pill, primary_btn, segmented
+from ..components import card, dropdown, empty, field, icon_btn, muted, primary_btn, segmented
+from . import stock
 from .common import amount, form, line, listing, number, pair, read_price, read_scaled, search_box, tabs, tax_picker
 
 
@@ -64,17 +65,11 @@ def item_form(app, row=None, type_: str = core.PRODUCT, on_saved=None, name_text
         stock_box, pair(income, expense)], save, icon=ft.Icons.INVENTORY_2_ROUNDED)
 
 
-def stock_pill(app, r) -> ft.Control:
-    P = app.P
-    q = r["on_hand"] or 0
-    low = r["reorder_qty"] and q <= r["reorder_qty"]
-    return pill(P, _("{0} in stock", f"{money.fmt_qty(q)} {r['unit']}".strip()), P.bad if q < 0 else P.warn if low else P.good)
-
-
 def view(app) -> ft.Control:
     P, db = app.P, app.db
     cur = core.currency(db)
     tab, bar = tabs(app, "products_tab", [("", _("All")), (core.PRODUCT, _("Products")), (core.SERVICE, _("Services")),
+                                          ("stock", _("Stock")),
                                           ("archived", _("Archived"))])
     host = ft.Container()
 
@@ -92,12 +87,15 @@ def view(app) -> ft.Control:
         app.refresh()
 
     def draw():
+        if tab == "stock":
+            host.content = stock.body(app, app.state.get("products_q", ""))
+            return
         rows = core.items(db, tab if tab != "archived" else "", app.state.get("products_q", ""), tab != "archived")
         if tab == "archived":
             rows = [r for r in rows if not r["active"]]
 
         def one(r):
-            tail = [stock_pill(app, r)] if r["stocked"] else []
+            tail = [stock.stock_pill(app, r)] if r["stocked"] else []
             tail.append(amount(P, cur.fmt_price(r["price"])))
             tail.append(icon_btn(P, ft.Icons.UNARCHIVE_ROUNDED, lambda e: restore(r), _("Restore")) if not r["active"] else
                         icon_btn(P, ft.Icons.DELETE_OUTLINE_ROUNDED, lambda e: remove(r), _("Remove")))

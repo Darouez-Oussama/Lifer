@@ -17,6 +17,9 @@ PRICE = 100
 RATE = 1000
 PERCENT = 100 * RATE
 
+# An invisible mark before a sign or a quantity: without it, a right to left text shows "-5" as "5-".
+LTR = "\u200e"
+
 # code: (decimals, name). Any other code can be typed; it gets 2 decimals unless the user changes it.
 CURRENCIES = {
     "EUR": 2, "USD": 2, "GBP": 2, "CHF": 2, "CAD": 2, "TND": 3, "DZD": 2, "MAD": 2, "LYD": 3, "EGP": 2, "MRU": 2,
@@ -69,7 +72,7 @@ class Currency:
         s = plain(abs(amount), self.unit, self.decimals)
         whole, _dot, frac = s.partition(".")
         whole = re.sub(r"(?<=\d)(?=(\d{3})+$)", "\u202f", whole)
-        return ("−" if amount < 0 else "") + whole + (f".{frac}" if frac else "") + (f"\u00a0{self.code}" if code else "")
+        return (LTR + "−" if amount < 0 else "") + whole + (f".{frac}" if frac else "") + (f"\u00a0{self.code}" if code else "")
 
     def parse(self, text: str) -> Optional[int]:
         return parse(text, self.unit)
@@ -86,7 +89,7 @@ class Currency:
     def fmt_price(self, price: int) -> str:
         whole, _dot, frac = self.plain_price(price).lstrip("-").partition(".")
         whole = re.sub(r"(?<=\d)(?=(\d{3})+$)", "\u202f", whole)
-        return ("−" if price < 0 else "") + whole + (f".{frac}" if frac else "")
+        return (LTR + "−" if price < 0 else "") + whole + (f".{frac}" if frac else "")
 
 
 def fmt_qty(qty: int) -> str:

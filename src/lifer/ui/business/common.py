@@ -12,7 +12,7 @@ import flet as ft
 
 from ...business import core, money
 from ...i18n import _, N_
-from ..components import card, date_button, empty, field, fmt_date, ghost_btn, icon_box, muted, pill, primary_btn, segmented
+from ..components import card, date_button, dropdown, field, fmt_date, ghost_btn, muted, primary_btn
 
 W6, W7 = ft.FontWeight.W_600, ft.FontWeight.W_700
 # what the database says when a lock refuses a write (business/schema.py)
@@ -112,8 +112,35 @@ def read_scaled(ctl, scale: int, blank: Optional[int] = 0) -> Optional[int]:
     return need(money.parse(ctl.value, scale)) if (ctl.value or "").strip() else blank
 
 
-def date_pick(app, label: str, st: dict, key: str, **kw) -> ft.Container:
-    return date_button(app.P, app.page, label, st[key], lambda d: st.update({key: d}), **kw)
+def date_pick(app, label: str, st: dict, key: str, after: Optional[Callable] = None, **kw) -> ft.Container:
+    """A date kept in st[key]; `after` runs with the new date."""
+    def picked(d):
+        st[key] = d
+        if after:
+            after(d)
+    return date_button(app.P, app.page, label, st[key], picked, **kw)
+
+
+def contact_picker(app, role: str, value: Optional[int], on_select=None) -> ft.Dropdown:
+    """Customers or suppliers. The chosen one stays in the list even when it is archived or has the other role."""
+    rows = core.contacts(app.db, role)
+    cur = core.contact(app.db, value)
+    if cur is not None and value not in {r["id"] for r in rows}:
+        rows.insert(0, cur)
+    return dropdown(app.P, _("Customer") if role == "customer" else _("Supplier"), [(str(r["id"]), r["name"]) for r in rows],
+                    str(value) if value else None, on_select, expand=True, enable_filter=True, editable=True)
+
+
+def cash_picker(app, value: Optional[int] = None, label: str = "") -> ft.Dropdown:
+    """Cash boxes and bank accounts; the one used last is chosen."""
+    rows = core.cash_accounts(app.db)
+    known = {r["id"] for r in rows}
+    if value not in known:
+        value = app.db.scalar("SELECT cash_id FROM biz_journal WHERE cash_id IS NOT NULL ORDER BY date DESC, source_id DESC "
+                              "LIMIT 1")
+    value = value if value in known else rows[0]["id"] if rows else None
+    return dropdown(app.P, label or _("Cash or bank account"), [(str(r["id"]), r["name"]) for r in rows],
+                    str(value) if value else None)
 
 
 def tax_picker(app, chosen: list[int], on_change: Optional[Callable] = None) -> ft.Control:

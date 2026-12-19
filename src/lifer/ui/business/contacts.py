@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import flet as ft
 
-from ...business import core
+from ...business import core, docs
 from ...i18n import _
-from ..components import card, empty, field, icon_btn, muted, pill, primary_btn, section
-from .common import form, line, listing, need, number, pair, search_box, tabs
+from ..components import card, empty, field, ghost_btn, icon_btn, kpi, muted, pill, primary_btn, section
+from .common import amount, form, iso, line, listing, need, number, pair, search_box, tabs
 
 
 def contact_form(app, row=None, role: str = "customer", on_saved=None):
@@ -41,8 +41,61 @@ def contact_form(app, row=None, role: str = "customer", on_saved=None):
         pair(tax_no, terms), note], save, icon=ft.Icons.PERSON_ROUNDED)
 
 
+def page(app, c) -> ft.Control:
+    """One contact: what is owed both ways, their documents and payments."""
+    from .documents import doc_line, new_doc, pay_form
+    from .records import open_record
+    P, db = app.P, app.db
+    cur, cid = core.currency(db), c["id"]
+    they, we = docs.contact_balance(db, cid)
+
+    def back(e=None):
+        app.state.pop("contact", None)
+        app.refresh(animate=True)
+    tiles, actions = [], [ghost_btn(P, _("Edit"), lambda e: contact_form(app, c), ft.Icons.EDIT_ROUNDED)]
+    half = {"xs": 12, "sm": 6}
+    if c["customer"] or they:
+        late = sum(r["balance"] for r in docs.overdue(db) if r["contact_id"] == cid)
+        tiles.append(kpi(P, ft.Icons.CALL_RECEIVED_ROUNDED, P.good, _("They owe you") if they >= 0 else _("They paid in advance"),
+                         cur.fmt(abs(they)), _("{0} overdue", cur.fmt(late)) if late else "", half,
+                         sub_color=P.bad if late else None))
+        actions.append(ghost_btn(P, _("Money received"), lambda e: pay_form(app, "customer", cid), ft.Icons.PAYMENTS_ROUNDED))
+        actions.append(primary_btn(P, _("New invoice"), lambda e: new_doc(app, docs.INVOICE, cid), ft.Icons.ADD_ROUNDED))
+    if c["supplier"] or we:
+        tiles.append(kpi(P, ft.Icons.CALL_MADE_ROUNDED, P.warn, _("You owe them") if we >= 0 else _("You paid in advance"),
+                         cur.fmt(abs(we)), "", half))
+        actions.append(ghost_btn(P, _("Pay"), lambda e: pay_form(app, "supplier", cid), ft.Icons.PAYMENTS_ROUNDED))
+        if not c["customer"]:
+            actions.append(primary_btn(P, _("New supplier bill"), lambda e: new_doc(app, docs.BILL, cid), ft.Icons.ADD_ROUNDED))
+    facts = [x for x in (c["phone"], c["email"], c["address"].replace("\n", ", "), c["tax_no"], c["note"]) if x]
+    body = ([muted(P, " · ".join(facts), 13, selectable=True)] if facts else []) + [
+        ft.ResponsiveRow(tiles, spacing=12, run_spacing=12), section(P, _("Documents"), icon=ft.Icons.DESCRIPTION_ROUNDED),
+        listing(app, [lambda r=r: doc_line(app, r, False) for r in docs.listing(db, *docs.KIND_NAMES, contact_id=cid)],
+                muted(P, _("No documents yet."), 13), limit=20, key=f"contact{cid}")]
+    paid = docs.payments(db, contact_id=cid)
+    if paid:
+        def one(p):
+            return line(P, _("Money received") if p["side"] == "customer" else _("Payment to a supplier"),
+                        " · ".join(x for x in (iso(p["date"]), p["cash"], p["method"]) if x),
+                        trailing=[amount(P, cur.fmt(p["amount"]))], on_click=lambda e: open_record(app, "payment", p["id"]),
+                        faded=bool(p["reversed"] or p["reverses_id"]))
+        body += [section(P, _("Payments"), icon=ft.Icons.PAYMENTS_ROUNDED),
+                 listing(app, [lambda p=p: one(p) for p in paid], ft.Container(), limit=20, key=f"paid{cid}")]
+    return app.scaffold(app.header(c["name"], actions=actions, back=back), body)
+
+
 def view(app) -> ft.Control:
     P, db = app.P, app.db
+    c = core.contact(db, app.state.get("contact"))
+    if c is not None:
+        return page(app, c)
+    cur = core.currency(db)
+    owed = {r["contact_id"]: r["s"] for r in db.q("SELECT contact_id, sum(amount) s FROM biz_journal WHERE account IN (?,?) "
+                                                  "GROUP BY contact_id", (core.RECEIVABLE, core.PAYABLE))}
+
+    def open_(r):
+        app.state["contact"] = r["id"]
+        app.refresh(animate=True)
     role, bar = tabs(app, "contacts_tab", [("", _("All")), ("customer", _("Customers")), ("supplier", _("Suppliers")),
                                            ("archived", _("Archived"))])
     host = ft.Container()
@@ -68,12 +121,15 @@ def view(app) -> ft.Control:
         def one(r):
             tags = [pill(P, _("Customer"), P.accent)] if r["customer"] else []
             tags += [pill(P, _("Supplier"), P.warn)] if r["supplier"] else []
-            tail = ([] if app.mobile else tags) + (
+            s = owed.get(r["id"], 0)
+            if s:  # above zero: they owe us
+                tags.append(amount(P, cur.fmt(s), P.good if s > 0 else P.warn, 13))
+            tail = (tags[-1:] if app.mobile and s else [] if app.mobile else tags) + (
                 [icon_btn(P, ft.Icons.UNARCHIVE_ROUNDED, lambda e: restore(r), _("Restore"))] if not r["active"] else
                 [icon_btn(P, ft.Icons.DELETE_OUTLINE_ROUNDED, lambda e: remove(r), _("Remove"))])
             icon = ft.Icons.BUSINESS_ROUNDED if r["company"] else ft.Icons.PERSON_ROUNDED
             return line(P, r["name"], " · ".join(x for x in (r["phone"], r["email"]) if x),
-                        ft.Icon(icon, size=20, color=P.muted), tail, lambda e: contact_form(app, r))
+                        ft.Icon(icon, size=20, color=P.muted), tail, lambda e: open_(r))
         host.content = listing(app, [lambda r=r: one(r) for r in rows], card(P, empty(
             P, ft.Icons.CONTACTS_ROUNDED, _("No contacts here"), _("Add the people and companies you sell to and buy "
                                                                    "from.")), hover=False), key="contacts")

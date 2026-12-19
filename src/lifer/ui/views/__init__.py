@@ -2,7 +2,7 @@
 from . import (calendar_view, dashboard, habits_view, inbox_view, reports, review, rewards, schedule, settings,
                stats_view, tasks_view, today)
 
-from ..business import contacts, products
+from ..business import accounting, cash, contacts, products, purchases, sales, staff
 from ..business import dashboard as business_dashboard
 
 REGISTRY = {
@@ -21,7 +21,12 @@ REGISTRY = {
 }
 BUSINESS = {  # the screens of a business account
     "dashboard": business_dashboard.view,
-    "contacts": contacts.view,
+    "sales": sales.view,
+    "purchases": purchases.view,
     "products": products.view,
+    "contacts": contacts.view,
+    "cash": cash.view,
+    "accounting": accounting.view,
+    "staff": staff.view,
     "settings": settings.view,
 }

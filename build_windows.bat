@@ -10,7 +10,8 @@ for /f "tokens=2 delims==" %%v in ('findstr /b "version" pyproject.toml') do set
 set VERSION=%VERSION: =%
 set VERSION=%VERSION:"=%
 .venv-win\Scripts\flet pack src\main.py --name Lifer --icon "%CD%\packaging\windows\Lifer.ico" ^
-  --add-data "%CD%\src\assets;assets" --distpath dist\windows ^
+  --add-data "%CD%\src\assets;assets" --add-data "%CD%\src\lifer\business\fonts;lifer\business\fonts" ^
+  --distpath dist\windows ^
   --product-name Lifer --product-version "%VERSION%" --file-description "Lifer - life planner" -y ^
   -- --workpath build\pack-win --specpath build\pack-win || goto :fail
 copy /y packaging\windows\HOW-TO-INSTALL.txt dist\windows\ >nul

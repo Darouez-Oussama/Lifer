@@ -316,9 +316,10 @@ class CloudSync:
                 if mode == "download":
                     self._full_download(cl)
                 else:
+                    self._number_series()
                     self._full_upload(cl)
-                    while self._push(cl):
-                        pass
+                while self._push(cl):
+                    pass
                 self._remember_tables()
                 db.set_setting("cloud_last_sync", now_s())
             self._set_status("ok")
@@ -632,6 +633,13 @@ class CloudSync:
                       "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(version),))
 
         self._apply(write)
+        self._number_series()
+
+    def _number_series(self) -> None:
+        """Business accounts: documents issued on this device get numbers no other device gives."""
+        if self.db.business:
+            from .business.docs import ensure_series
+            ensure_series(self.db)
 
     def _full_upload(self, cl: Hrana) -> None:
         db = self.db

@@ -222,7 +222,7 @@ def notifications_card(app) -> ft.Control:
         return h
 
     switches = [switch_row(P, _(label), pref(k) == "1", toggle(k), disabled=not master_on)
-                for k, label in reminders.PREF_LABELS]
+                for k, label in (reminders.BUSINESS_LABELS if db.business else reminders.PREF_LABELS)]
     times = [(f"{h:02d}:00", f"{h:02d}:00") for h in range(17, 24)]
 
     def pick(key, e):
@@ -244,7 +244,8 @@ def notifications_card(app) -> ft.Control:
 
     body = [section(P, _("Notifications"), icon=ft.Icons.NOTIFICATIONS_ROUNDED,
                     action=ft.Switch(value=master_on, on_change=toggle("notif_enabled"), active_color=P.accent)),
-            muted(P, _("Reminders for your sessions, today's plan, deadlines, habits and the weekly review — also "
+            muted(P, _("Reminders about your invoices and bills, also when Lifer is closed.") if db.business else
+                  _("Reminders for your sessions, today's plan, deadlines, habits and the weekly review — also "
                      "when Lifer is closed."), 12.5)]
 
     if app.android:
@@ -321,7 +322,7 @@ def notifications_card(app) -> ft.Control:
                              ft.Icons.CHECK_CIRCLE_ROUNDED if run else ft.Icons.PAUSE_CIRCLE_ROUNDED),
                         ghost_btn(P, _("Test"), test, ft.Icons.SEND_ROUNDED)], spacing=10, wrap=True),
             ]
-    body += [ft.Divider(height=6, color=P.border)] + switches + [timing, status]
+    body += [ft.Divider(height=6, color=P.border)] + switches + ([] if db.business else [timing]) + [status]
     return card(P, ft.Column(body, spacing=10), hover=False)
 
 

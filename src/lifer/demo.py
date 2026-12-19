@@ -13,12 +13,16 @@ from .tasks import Tree, create_task, set_status_raw
 
 
 def seed_accounts(book) -> None:
-    """Fill the first account of the demo data folder."""
-    db = book.open(book.accounts[0].id)
-    try:
-        seed(db)
-    finally:
-        db.close()
+    """The demo data folder: a personal account and a sample business."""
+    from .business import demo
+    if not any(a.business for a in book.accounts):
+        book.create("business", "Lumen Workshop", 2)
+    for acc, fill in ((book.accounts[0], seed), (next(a for a in book.accounts if a.business), demo.seed)):
+        db = book.open(acc.id)
+        try:
+            fill(db)
+        finally:
+            db.close()
 
 
 def seed(db: Database) -> None:

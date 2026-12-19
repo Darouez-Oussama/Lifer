@@ -7,7 +7,7 @@ import flet as ft
 
 from ...business import core, money
 from ...i18n import _
-from ..components import card, dropdown, field, ghost_btn, icon_btn, muted, pill, primary_btn, section, segmented
+from ..components import card, dropdown, field, ghost_btn, icon_btn, muted, pill, section, segmented
 from .common import form, line, need, number, pair
 
 LOGO_MAX = 300_000
