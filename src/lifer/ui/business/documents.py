@@ -538,7 +538,7 @@ def viewer(app, doc_id: int) -> Optional[ft.Control]:
         qty = f"{money.LTR}{money.fmt_qty(ln['qty'])} {ln['unit']}".strip()
         price = cur.fmt_price(ln["price"]) + (f"  −{money.fmt_rate(ln['discount'])}" if ln["discount"] else "")
         desc = ft.Text(ln["description"], size=13, color=P.text)
-        if kind in (CREDIT, REFUND) and not ln["restock"]:
+        if kind in (CREDIT, REFUND) and not ln["restock"] and ln["item_id"] and (core.item(db, ln["item_id"]) or {"stocked": 0})["stocked"]:
             desc = ft.Column([desc, muted(P, _("Price only: no goods move"), 11.5)], spacing=1, tight=True)
         if app.mobile:
             rows.append([ft.Column([desc, muted(P, f"{qty} × {price}", 12)], spacing=1, tight=True), cur.fmt(ln["net"], False)])
