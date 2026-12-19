@@ -28,6 +28,33 @@ build_windows.bat             # on Windows → dist\windows\Lifer.exe
 - `tests/`: pytest. `hrana_mock.py` stands in for Turso.
 - `.github/workflows/ci.yml`: tests + 3 builds on every push/PR; a `v*` tag also publishes a release
 
+## Git workflow (everyone follows it: people and Claude)
+
+- **`dev` is the working branch.** All work starts from `dev` and goes back into `dev` through a pull request.
+  **`main` only receives release merges from `dev`.** Never commit or push directly to `main` or `dev`.
+- One branch per change, made from an up-to-date `dev`, named with a prefix and a short lowercase-hyphenated name:
+
+  | Prefix | For | Example |
+  |---|---|---|
+  | `ft/` | a new feature or an improvement | `ft/habit-reminders` |
+  | `bf/` | a bug fix | `bf/demo-notifier` |
+  | `ci/` | CI, build scripts, packaging | `ci/cache-flutter` |
+  | `chore/` | docs, refactors, dependencies, version bumps | `chore/release-1.1.0` |
+
+  ```bash
+  git switch dev && git pull
+  git switch -c ft/short-name
+  # ...commit...
+  git push -u origin ft/short-name   # then open a PR into dev
+  ```
+- PRs target **`dev`**. CI (tests + the 3 builds) must pass before merging. Delete the branch after the merge.
+- **Release:** on `chore/release-X.Y.Z` (from `dev`), set `version` in `pyproject.toml` and add the `CHANGELOG.md`
+  section, then PR it into `dev`. Next, open a PR **`dev` → `main`**. After it is merged, tag `main` and push the tag:
+  `git switch main && git pull && git tag vX.Y.Z && git push origin vX.Y.Z`. CI publishes the GitHub Release.
+  Never delete or move a tag while its CI run is still going.
+- If anything ever lands on `main` that `dev` lacks, merge `main` back into `dev` right away, so `dev` always contains `main`.
+- Before you start, check which branch you are on. If it is `main` or `dev`, make a correctly named branch first.
+
 ## Rules for changes
 
 - Wrap every user-facing text in `_()` (`N_()` at import time, `E_()` for text stored in the DB) and add French and

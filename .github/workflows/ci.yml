@@ -1,11 +1,11 @@
-# Tests and the three app builds run on every push to main and on every pull request; all must pass
+# Tests and the three app builds run on every push to main or dev and on every pull request; all must pass
 # before a pull request can be merged (see docs/BUILDING.md → "Merge protection").
 # A tag "v<version>" runs the same jobs and then publishes a GitHub Release with the three zips.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ["v*"]
   pull_request:
 
