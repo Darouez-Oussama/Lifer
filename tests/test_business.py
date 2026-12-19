@@ -201,6 +201,10 @@ def test_invoice_gets_number_copy_and_lock(shop):
         docs.issue(db, did)
     with pytest.raises(ValueError):
         docs.delete_draft(db, did)
+    other = make(db, "invoice", db.ann, (db.work, 1, None), issue=False)
+    with pytest.raises(Exception, match="cannot be changed"):                    # a draft line can't join an issued invoice
+        db.x("UPDATE biz_doc_lines SET doc_id=? WHERE doc_id=?", (did, other))
+    docs.delete_draft(db, other)
     assert (balance(db, core.RECEIVABLE), balance(db, core.SALES), balance(db, core.TAX_OUT)) == (12000, -10000, -2000)
 
 
@@ -697,6 +701,10 @@ def test_payroll(shop):
     assert balance(db, core.SALARIES) == 360000 and balance(db, core.SALARIES_DUE) == -r["net"]
     with pytest.raises(Exception, match="cannot be changed"):
         db.x("UPDATE biz_payslips SET net=0")
+    draft = hr.start_run(db, "2026-07")
+    with pytest.raises(Exception, match="cannot be changed"):                    # a draft payslip can't join an issued run
+        db.x("UPDATE biz_payslips SET run_id=? WHERE run_id=?", (rid, draft))
+    hr.delete_run(db, draft)
     with pytest.raises(ValueError):
         hr.pay_run(db, rid, "salaries", db.bank, r["net"] + 1)
     p = hr.pay_run(db, rid, "salaries", db.bank, r["net"])
@@ -846,6 +854,8 @@ def test_bonuses_are_paid_once_by_the_payroll(db, lina):
     hr.recompute(db, rid, {lina: 12000})
     hr.recompute(db, rid)
     assert bonus(rid) == 12000
+    with pytest.raises(ValueError, match="can't be less than the rewards"):         # the two rewards stay paid
+        hr.recompute(db, rid, {lina: 9000})
     hr.delete_run(db, rid)
     rid = hr.start_run(db, month)
     assert bonus(rid) == 10000

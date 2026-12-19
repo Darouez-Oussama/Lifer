@@ -397,10 +397,11 @@ def lock_triggers(not_syncing: str) -> dict[str, str]:
     }
     for table, parent, key in (("biz_doc_lines", "biz_docs", "doc_id"), ("biz_doc_taxes", "biz_docs", "doc_id"),
                                ("biz_payslips", "biz_payroll_runs", "run_id")):
-        for ev, ref in (("insert", "NEW"), ("update", "OLD"), ("delete", "OLD")):
+        for ev, refs in (("insert", ("NEW",)), ("update", ("OLD", "NEW")), ("delete", ("OLD",))):
+            # an update checks both sides: a row may neither leave nor join an issued document
+            locked = " OR ".join(f"(SELECT status FROM {parent} WHERE id = {ref}.{key}) <> 'draft'" for ref in refs)
             out[f"biz_lock_{table[4:]}_{ev}"] = (
-                f"BEFORE {ev.upper()} ON {table} WHEN (SELECT status FROM {parent} WHERE id = {ref}.{key}) <> 'draft' "
-                f"AND {not_syncing} {_abort(ISSUED)}")
+                f"BEFORE {ev.upper()} ON {table} WHEN ({locked}) AND {not_syncing} {_abort(ISSUED)}")
     for table in ("biz_payments", "biz_allocations", "biz_expenses", "biz_transfers", "biz_stock_adjustments",
                   "biz_entries", "biz_entry_lines", "biz_closings"):
         for ev in ("update", "delete"):

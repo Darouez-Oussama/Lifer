@@ -219,6 +219,13 @@ def recompute(db: Database, run_id: int, bonuses: Optional[dict[int, int]] = Non
     keep.update(bonuses or {})
     if any(v < 0 for v in keep.values()):
         raise ValueError(_("Not a valid number"))
+    for eid, bonus in (bonuses or {}).items():   # rewards already in this payroll must stay paid
+        won = db.scalar("SELECT coalesce(sum(value), 0) FROM biz_reward_claims WHERE run_id=? AND employee_id=? AND "
+                        "kind='bonus' AND status='given'", (run_id, eid), 0)
+        if bonus < won:
+            e = employee(db, eid)
+            raise ValueError(_("{0}: the bonus can't be less than the rewards it pays ({1}).", e["name"] if e else "",
+                               core.currency(db).fmt(won)))
     with db.tx() as c:
         if bonuses is None:
             for eid, won in work.take_bonuses(c, run_id, month_bounds(r["month"])[1], list(keep)).items():
