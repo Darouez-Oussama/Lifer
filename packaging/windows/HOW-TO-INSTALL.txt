@@ -1,0 +1,27 @@
+LIFER - life planner for Windows 10 / 11
+========================================
+
+START IT
+1. Copy Lifer.exe anywhere (for example to your Desktop or Documents).
+2. Double-click Lifer.exe. The first start takes 10-20 seconds while it unpacks; later starts are faster.
+3. If Windows shows "Windows protected your PC" (SmartScreen): click "More info", then "Run anyway".
+   This appears because the app is not signed by a paid certificate; it happens only the first time.
+
+Optional: right-click Lifer.exe > "Show more options" > "Send to" > "Desktop (create shortcut)",
+or drag it onto the taskbar to pin it.
+
+YOUR DATA
+Everything is stored in %APPDATA%\Lifer (paste that into the Explorer address bar to open it).
+A backup is made there every day (backups folder, the last 14 are kept).
+To use the same data as on your PC with Linux or your tablet, connect the same cloud database:
+Settings > Cloud sync > paste the URL and the token > Connect > "Keep the cloud data".
+
+UPDATING
+Replace Lifer.exe with the newer one. Your data stays in %APPDATA%\Lifer.
+
+LANGUAGE
+English, French and Arabic: Settings > Language.
+
+REMINDERS
+On Windows, reminders show inside the app while it is open (the background reminder helper
+exists only on Linux and Android for now).

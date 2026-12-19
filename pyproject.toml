@@ -1,0 +1,27 @@
+[project]
+name = "momentum"
+version = "1.0.0"
+description = "Lifer — plan grand tasks, lock work sessions, track work, daily reports and rewards."
+requires-python = ">=3.10"
+dependencies = ["flet==1.1.4", "flet-notifications==1.1.4", "certifi", "tzdata"]
+
+[tool.flet]
+org = "app.momentum"
+product = "Lifer"
+company = "Lifer"
+copyright = "Lifer"
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.android]
+adaptive_icon_background = "#111318"  # behind assets/icon_android.png (packaging/make_icons.py)
+
+[tool.flet.android.permission]
+"android.permission.INTERNET" = true
+"android.permission.POST_NOTIFICATIONS" = true
+"android.permission.SCHEDULE_EXACT_ALARM" = true
+"android.permission.RECEIVE_BOOT_COMPLETED" = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

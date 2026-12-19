@@ -1,0 +1,19 @@
+# local environments and caches
+.venv/
+.venv-win/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# your data, databases and local backups (never commit: they can hold the cloud token)
+data/
+*.db
+*.db-shm
+*.db-wal
+backups-dev/
+.env
+
+# build output (apps are published as release files, not in git; the APK is over GitHub's 100 MB limit)
+build/
+dist/
+logs/

@@ -1,0 +1,17 @@
+from . import (calendar_view, dashboard, habits_view, inbox_view, reports, review, rewards, schedule, settings,
+               stats_view, tasks_view, today)
+
+REGISTRY = {
+    "dashboard": dashboard.view,
+    "today": today.view,
+    "tasks": tasks_view.view,
+    "habits": habits_view.view,
+    "inbox": inbox_view.view,
+    "calendar": calendar_view.view,
+    "schedule": schedule.view,
+    "review": review.view,
+    "reports": reports.view,
+    "stats": stats_view.view,
+    "rewards": rewards.view,
+    "settings": settings.view,
+}

@@ -1,0 +1,5 @@
+# What the app needs to run (desktop: flet[all] brings the window client).
+flet[all]==1.1.4
+flet-notifications==1.1.4
+certifi
+tzdata
