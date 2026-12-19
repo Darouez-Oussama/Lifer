@@ -12,8 +12,16 @@ data/
 *.db-wal
 backups-dev/
 .env
+*.jks
+*.keystore
+
+# Claude Code: only .claude/CLAUDE.md is shared
+.claude/settings.local.json
 
 # build output (apps are published as release files, not in git; the APK is over GitHub's 100 MB limit)
 build/
 dist/
 logs/
+
+#keys
+android_keys/

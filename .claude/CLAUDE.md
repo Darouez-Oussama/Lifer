@@ -1,0 +1,53 @@
+# Lifer
+
+Lifer is a life planner for Linux, Windows and Android. Users split goals ("grand tasks") into sub tasks with
+estimates and lock weekly work sessions. Lifer computes a frozen daily plan that meets every deadline, tracks
+check-ins and logged work, scores each day (60% plan, 25% attendance, 15% punctuality) and pays credits for rewards.
+Data is local-first SQLite, with optional sync to the user's own Turso database. The UI is in English, French and Arabic (RTL).
+
+Stack: Python 3.10+, Flet 1.1.4 (Flutter UI), SQLite, Turso over HTTP (stdlib only), `flet pack` (PyInstaller) for
+desktop, `flet build apk` for Android. MIT licensed. Repo: github.com/Darouez-Oussama/Lifer.
+
+## Commands
+
+```bash
+./run.sh                      # run from source (creates .venv); data in ./data
+./run.sh --demo               # sample data in ./data/demo
+.venv/bin/python -m pytest -q # tests (no display or network needed)
+./build_linux.sh              # → dist/linux/Lifer
+.venv/bin/flet build apk      # → build/apk/lifer.apk (signing: docs/BUILDING.md)
+build_windows.bat             # on Windows → dist\windows\Lifer.exe
+```
+
+## Layout
+
+- `src/main.py`: entry point (`--demo`, `--notifier`)
+- `src/lifer/*.py`: domain logic, **no Flet imports** (`tasks`, `planner`, `tracking`, `coach`, `habits`, `notes`,
+  `search`, `achievements`, `stats`, `reminders`, `desktop`, `backup`, `sync`, `db`, `i18n`, `lang_fr`, `lang_ar`)
+- `src/lifer/ui/`: the `App` shell (`app.py`), shared widgets and dialogs, one module per screen in `views/`
+- `tests/`: pytest. `hrana_mock.py` stands in for Turso.
+- `.github/workflows/ci.yml`: tests + 3 builds on every push/PR; a `v*` tag also publishes a release
+
+## Rules for changes
+
+- Wrap every user-facing text in `_()` (`N_()` at import time, `E_()` for text stored in the DB) and add French and
+  Arabic translations in `lang_fr.py` / `lang_ar.py`. `tests/test_i18n.py` enforces this.
+- The schedule and work-log locks are SQLite triggers (`db.LOCK_TRIGGERS`). Never weaken them. Sync bypasses them only
+  through `_sync_state.applying`.
+- Schema changes are additive only (`CREATE TABLE IF NOT EXISTS`, `ADDED_COLUMNS`). Never rename or drop columns:
+  other devices and the cloud copy still use them. New synced tables go in `SYNCED_TABLES`.
+- Settings starting with `cloud_`, `notif_` or `device_` (plus `theme`, `onboarded`) stay on the device and are never synced.
+- Never change `bundle_id = "app.lifer.lifer"` in `pyproject.toml`, and never commit keystores, `data/`, `dist/` or `*.db`.
+- If a change alters a user-visible rule (score weights, credit amounts, limits), update `docs/FEATURES.md` too. If
+  it changes a flow, update the matching diagram in `docs/ARCHITECTURE.md`.
+- GUI checks: run the app in a nested display (`Xephyr :5`, `DISPLAY=:5`), never on the user's live desktop.
+- `build_linux.sh` (`flet pack`) wipes `build/` and `dist/linux/`. Keep logs and scripts elsewhere.
+- Long `flet build` runs should be started detached (their own session), so they survive the session ending.
+
+## Read more
+
+- `docs/README.md`: index of the documentation
+- `docs/FEATURES.md`: every feature and its exact rules
+- `docs/ARCHITECTURE.md`: code map and flowcharts (startup, day lifecycle, planner, storage and locks, sync, reminders)
+- `docs/BUILDING.md`: builds, Android signing, CI secrets, release steps
+- `CONTRIBUTING.md`, `CHANGELOG.md`

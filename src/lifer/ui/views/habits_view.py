@@ -1,3 +1,4 @@
+"""Habits screen: create and edit habits, check today or yesterday, streaks and the last 7 days."""
 from __future__ import annotations
 
 from datetime import date, timedelta

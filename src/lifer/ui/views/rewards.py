@@ -1,3 +1,4 @@
+"""Rewards screen: credit balance, level, badges, the reward catalogue, the savings goal and the ledger."""
 from __future__ import annotations
 
 import flet as ft

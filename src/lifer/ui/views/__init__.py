@@ -1,3 +1,4 @@
+"""The screens of the app. Each module exposes view(app) -> ft.Control."""
 from . import (calendar_view, dashboard, habits_view, inbox_view, reports, review, rewards, schedule, settings,
                stats_view, tasks_view, today)
 

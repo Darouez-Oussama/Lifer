@@ -13,7 +13,6 @@ from .db import data_dir
 from .reminders import _alive
 
 AUTOSTART = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "autostart" / "lifer-notifier.desktop"
-OLD_AUTOSTART_NAME = "momentum-notifier.desktop"  # before the app was renamed to Lifer
 
 
 def supported() -> bool:
@@ -31,22 +30,7 @@ def running() -> bool:
     return _alive(data_dir() / "notifier.pid")
 
 
-def _old_autostart() -> Path:
-    return AUTOSTART.with_name(OLD_AUTOSTART_NAME)
-
-
-def adopt_old_autostart() -> None:
-    """Replace the reminder helper's autostart entry from the Momentum days with a Lifer one."""
-    old = _old_autostart()
-    if not old.exists():
-        return
-    if not AUTOSTART.exists():
-        enable(start_now=False)
-    old.unlink(missing_ok=True)
-
-
 def enabled() -> bool:
-    adopt_old_autostart()
     return AUTOSTART.exists()
 
 
@@ -56,7 +40,7 @@ def _quote(a: str) -> str:
 
 def enable(start_now: bool = True) -> None:
     AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
-    env = f"env MOMENTUM_DATA={_quote(os.environ['MOMENTUM_DATA'])} " if os.environ.get("MOMENTUM_DATA") else ""
+    env = f"env LIFER_DATA={_quote(os.environ['LIFER_DATA'])} " if os.environ.get("LIFER_DATA") else ""
     AUTOSTART.write_text(
         "[Desktop Entry]\nType=Application\nName=Lifer reminders\n"
         "Comment=Notifications for your work sessions, plan and deadlines\n"
@@ -68,7 +52,6 @@ def enable(start_now: bool = True) -> None:
 
 def disable() -> None:
     AUTOSTART.unlink(missing_ok=True)
-    _old_autostart().unlink(missing_ok=True)
     stop()
 
 

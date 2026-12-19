@@ -1,3 +1,4 @@
+"""Calendar screen: month view with goal bars, loads and scores, a day panel, and the Gantt timeline with draggable deadlines."""
 from __future__ import annotations
 
 from datetime import date, timedelta

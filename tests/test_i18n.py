@@ -10,11 +10,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from momentum import i18n  # noqa: E402
-from momentum.lang_ar import T as AR  # noqa: E402
-from momentum.lang_fr import T as FR  # noqa: E402
+from lifer import i18n  # noqa: E402
+from lifer.lang_ar import T as AR  # noqa: E402
+from lifer.lang_fr import T as FR  # noqa: E402
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "momentum"
+SRC = Path(__file__).resolve().parents[1] / "src" / "lifer"
 
 
 def _keys() -> dict:
@@ -68,7 +68,7 @@ def test_translate_and_dates():
         assert i18n._("Logged {0}", "1h") == "1h enregistré"
         assert i18n.dt(date(2026, 3, 5), "%a %b %d") == "jeu. 5 mars"
         assert i18n.dt(date(2026, 3, 5), "%A, %B %d, %Y") == "jeudi 5 mars 2026"
-        from momentum.planner import fmt_min
+        from lifer.planner import fmt_min
         assert fmt_min(90) == "1h30" and fmt_min(45) == "45min"
         # texts saved in English are translated where shown
         assert i18n.stored("Redeemed: Movie night") == "Échangé : Movie night"

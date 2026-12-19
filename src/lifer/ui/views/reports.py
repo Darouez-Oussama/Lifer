@@ -1,3 +1,4 @@
+"""Reports screen: the frozen daily reports with the score breakdown, task statuses, sessions and credits."""
 from __future__ import annotations
 
 from datetime import date, timedelta

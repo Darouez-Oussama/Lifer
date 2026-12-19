@@ -1,0 +1,64 @@
+LIFER - life planner for Android tablets and phones
+==================================================
+
+INSTALL (about 2 minutes)
+1. Copy Lifer.apk to the tablet (USB cable, Google Drive, WhatsApp or Telegram "document", e-mail...).
+2. On the tablet, open the file manager (on Huawei: "Files"), go to where you saved it, and tap Lifer.apk.
+3. If the tablet says installing from unknown sources is blocked:
+   tap "Settings" in that message and allow it for the app you are using (Files, Chrome...).
+   On Huawei you can also go to Settings > Security > More settings > Install apps from external sources.
+   Go back and tap Lifer.apk again.
+4. Tap "Install", then "Open". No Google account or Google services are needed.
+
+The first start takes a few seconds while the app unpacks.
+
+LANGUAGE
+The app speaks English, French and Arabic. Change it in Settings > Language (the first card).
+L'application est en anglais, français et arabe : Paramètres > Langue.
+التطبيق متوفر بالإنجليزية والفرنسية والعربية: الإعدادات > اللغة.
+
+FIRST STEPS
+1. The welcome guide asks your name and when you work (pick a template), then your first goal
+   and its parts ("Road signs 3h", one per line). Sessions lock once they start. That is the point!
+2. Schedule: change your work sessions there (a queued schedule can be edited until its first day).
+3. Grand tasks: add goals with a deadline and split them into sub tasks with an estimate of the time.
+   The app computes the deadlines of the sub tasks for you. Drag the handle to reorder.
+4. Today: press "Check in" when you start working and "Check out" when you stop.
+   Press "Done" on a task and say how long you worked on it.
+5. At noon the next day you get a daily report and earn credits for rewards (gaming, a movie...).
+   Forgot to log something? Until 12:00 you can still log yesterday's work.
+6. Sick, holiday or exam? Today > the calendar icon at the top > "Take an exception day":
+   that day is not scored and the work moves to the next days (2 per month by default).
+7. Extras: Habits (with streaks), Inbox (the purple lightning button notes an idea fast), Weekly review
+   on Sunday (+15 credits), focus timer (the play button on a task; Pomodoro rhythm in Settings),
+   levels and badges in Rewards.
+8. Gestures: on Today, swipe a task right = Done, left = focus timer. In the Inbox, swipe right = make it
+   a task, left = delete (with Undo). Settings > Focus lets you choose the 4 bottom tabs.
+
+NOTIFICATIONS (reminders even when the app is closed)
+1. In Lifer: Settings > Notifications > "Allow notifications" and accept.
+2. Press "Exact timing" and allow it, so reminders arrive on time.
+3. HUAWEI / HONOR (important): Settings > Battery > App launch > Lifer >
+   turn OFF "Manage automatically", then allow Auto-launch, Secondary launch and Run in background.
+   Otherwise the tablet may block reminders while Lifer is closed.
+4. Open Lifer at least once a week: each time it schedules the reminders for the next 7 days.
+You choose which reminders you want in Settings > Notifications.
+
+KEEP YOUR DATA SAFE IN THE CLOUD (optional, free)
+Your data is stored on the tablet. To keep a copy online (in case the tablet is lost or reset,
+or to use it on another device too):
+1. Create a free account at https://turso.tech and create a database.
+2. Copy the database URL (it starts with libsql://) and create a token for the database.
+3. In Lifer: Settings > Cloud sync > paste the URL and the token > Connect.
+The token stays on your tablet only. Use your own database. Don't share your token with anyone.
+
+UPDATING
+Installing a newer Lifer.apk over the old one keeps your data.
+Uninstalling the app deletes the data on the tablet (the cloud copy stays, if you connected one).
+
+COMING FROM THE OLD "MOMENTUM" APP
+Lifer installs next to Momentum (it does not replace it). To bring your data over:
+1. In Momentum: Settings > Cloud sync must be connected; wait until it shows it is up to date.
+2. Install and open Lifer. On the welcome screen tap "I already use the cloud".
+3. Paste the same URL and token > Connect > keep the cloud data.
+4. When everything is there, uninstall Momentum.

@@ -7,8 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from momentum.db import Database  # noqa: E402
-from momentum import planner, tasks, tracking, stats  # noqa: E402
+from lifer.db import Database  # noqa: E402
+from lifer import planner, tasks, tracking, stats  # noqa: E402
 
 T = date.today()
 

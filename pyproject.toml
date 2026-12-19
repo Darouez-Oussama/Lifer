@@ -1,12 +1,15 @@
 [project]
-name = "momentum"
+name = "lifer"
 version = "1.0.0"
 description = "Lifer — plan grand tasks, lock work sessions, track work, daily reports and rewards."
 requires-python = ">=3.10"
 dependencies = ["flet==1.1.4", "flet-notifications==1.1.4", "certifi", "tzdata"]
 
 [tool.flet]
-org = "app.momentum"
+org = "app.lifer"
+# Android application id. Changing it makes Android treat the APK as a different app
+# (it no longer installs over the existing one), so keep it fixed.
+bundle_id = "app.lifer.lifer"
 product = "Lifer"
 company = "Lifer"
 copyright = "Lifer"
@@ -16,6 +19,12 @@ path = "src"
 
 [tool.flet.android]
 adaptive_icon_background = "#111318"  # behind assets/icon_android.png (packaging/make_icons.py)
+
+[tool.flet.android.signing]
+# The release key's alias. The key store path and its passwords are never stored here: they come from
+# FLET_ANDROID_SIGNING_KEY_STORE / _KEY_STORE_PASSWORD / _KEY_PASSWORD (see docs/BUILDING.md).
+# Without a key store the APK is signed with the local debug key.
+key_alias = "lifer"
 
 [tool.flet.android.permission]
 "android.permission.INTERNET" = true

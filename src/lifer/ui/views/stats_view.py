@@ -1,3 +1,4 @@
+"""Statistics screen: planned vs. worked, daily scores, time per goal, energy, weekday profile, heat map and goal health."""
 from __future__ import annotations
 
 from datetime import date, timedelta

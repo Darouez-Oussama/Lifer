@@ -1,3 +1,4 @@
+"""Weekly review screen: the week's scores, goals, habits and credits, and the next-week checklist."""
 from __future__ import annotations
 
 from datetime import date, timedelta

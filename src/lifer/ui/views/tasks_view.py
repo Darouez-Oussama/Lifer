@@ -1,3 +1,4 @@
+"""Grand tasks screen: the list of goals and the selected goal's tree of sub tasks (add, reorder, move, finish)."""
 from __future__ import annotations
 
 import asyncio
