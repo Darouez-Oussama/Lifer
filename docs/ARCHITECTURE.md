@@ -82,7 +82,7 @@ tests run without a window.
 | `src/lifer/business/schema.py`, `money.py`, `core.py` | Tables, locks and views of a business; whole-number amounts and taxes; settings, contacts, products, ledger accounts |
 | `src/lifer/business/docs.py` | Quotes, invoices, orders, bills, credit notes: drafts, issuing, numbers, stock cost, payments |
 | `src/lifer/business/ledger.py` | Expenses, transfers, entries by hand, closing, reports, CSV, the check of the books |
-| `src/lifer/business/hr.py` | Employees, leave, payroll |
+| `src/lifer/business/hr.py` | Employees, leave on the business's working days, payroll |
 | `src/lifer/business/work.py` | Tasks of employees, points, rewards (leave and bonuses are read by `hr.py`) |
 | `src/lifer/business/pdf.py`, `arabic.py` | PDF documents and payslips; Arabic letter joining and text direction |
 | `src/lifer/business/demo.py` | The sample business for `--demo` |
@@ -286,7 +286,9 @@ connection behind an `RLock`**. The file uses WAL mode, so the desktop notifier 
 
 ## Business accounts
 
-`src/lifer/business/` holds the rules (no Flet), `src/lifer/ui/business/` the screens.
+`src/lifer/business/` holds the rules (no Flet), `src/lifer/ui/business/` the screens. This section is the overview;
+**[BUSINESS.md](BUSINESS.md)** has the details: the data model table by table, the journal record by record, the lock
+triggers, sync and number series, how to add a table or a rule, and the known limits.
 
 ```mermaid
 flowchart LR
@@ -310,6 +312,7 @@ totals, and the journal can't disagree with the documents.
 flowchart TD
     draft["Draft<br/>biz_docs.status = draft"] --> issue{"docs.issue()<br/>one transaction"}
     issue -->|"no lines, no contact, more than<br/>the source document, closed period"| stop[Refused: the draft stays]
+    issue -->|"invoice or credit note dated before<br/>the last one of its series"| stop
     issue --> number["Number: highest seq of the kind,<br/>series and year + 1"] --> freeze["Copy contact, taxes, accounts<br/>and stock cost into the rows"] --> locked["Issued: triggers refuse<br/>any update or delete"]
     locked -->|wrong| fix["Credit note, refund<br/>or opposite record"]
 ```
@@ -323,6 +326,12 @@ flowchart TD
 - **Document numbers have no UNIQUE constraint:** sync writes with `INSERT OR REPLACE`, which would delete the other document. Devices
   get their own series instead (`docs.ensure_series`, table `biz_devices`).
 - **Reversals** are rows with opposite amounts and `reverses_id`. A closing is the latest row of `biz_closings`; reopening adds a row.
+- **Price-only credits:** a credit note or refund line with `restock = 0` is issued with `stocked = 0`, so the stock and journal views
+  leave stock and cost of goods sold alone (a refund books the lower cost to 5100).
+- **Columns added later** go in `schema.ADDED_COLUMNS`, which `db._add_columns()` applies to business files only.
+- **`biz_balances`** reads allocations through two indexed subqueries (`doc_id` for invoices and bills, `credit_id` for credits); a
+  single `CASE` match would scan every allocation for every document.
+- **`ledger.problems()`** is cached until `conn.total_changes` moves, since the dashboard asks on every refresh.
 - **PDF** (`pdf.py`) uses fpdf2 with small static fonts made by `packaging/make_pdf_fonts.py`. The usual shaping library has no Android
   build, so `arabic.py` joins the letters itself. The fonts are bundled with `--add-data` in the desktop build scripts.
 

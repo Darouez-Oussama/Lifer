@@ -292,13 +292,18 @@ phone), or manage accounts in **Settings → Accounts**.
 
 A business account is a small ERP for one owner: sales, purchases, stock, accounting and staff, in one currency.
 Amounts are whole numbers of the currency's smallest unit, so nothing is ever off by a rounding error. Try it with
-`./run.sh --demo`, which includes a sample business.
+`./run.sh --demo`, which includes a sample business. **[BUSINESS.md](BUSINESS.md) is the complete guide** (how to use
+every screen, the rules, the journal, and how the code works); the summary below lists the rules.
 
 ### Setup, contacts and products *(core.py)*
 - The first opening asks for the name, currency, usual tax, and whether you use a bank account. The currency can't change
   once an amount is recorded. Company details, logo, taxes, payment terms and number prefixes are in Settings.
-- **Taxes** are a percentage or a fixed amount per unit, added to the price or included in it, and can be charged on the taxes
-  before them.
+- **Taxes** are a percentage, a fixed amount per unit, or a fixed amount **per document** (a stamp duty, charged once on a
+  document that has it on any line). Percentages and per-unit taxes can be included in the price, and percentages can be
+  charged on the taxes before them. A per-document tax is never included and never taxed, and credit notes and refunds start
+  without it.
+- **Working week:** the days people work, chosen at setup and in Staff → Pay rules (Monday to Friday by default; Sunday to
+  Thursday, Monday to Saturday, or any days).
 - **Contacts** are customers, suppliers or both. A contact's page shows what is owed both ways, their documents and payments.
 - **Products** can have their stock tracked; **services** cannot. Anything already used is archived instead of deleted.
 
@@ -308,13 +313,18 @@ Amounts are whole numbers of the currency's smallest unit, so nothing is ever of
 |---|---|---|
 | Quote | Invoice | none |
 | Invoice | Credit note | income, tax, stock out |
-| Credit note | – | takes back (part of) an invoice, stock in |
+| Credit note | – | takes back (part of) an invoice; stock in, unless only the price changes |
 | Purchase order | Supplier bill | none |
 | Supplier bill | Supplier refund | expense or stock in, tax |
-| Supplier refund | – | takes back (part of) a bill, stock out |
+| Supplier refund | – | takes back (part of) a bill; stock out, unless only the price changes |
 
 - A document is a **draft** until you **issue** it. Issuing gives the number (`INV-2026-0001`: one series per kind and year of
   the document's date) and locks it. Quotes and orders can be reopened as long as nothing was made from them.
+- **Invoice and credit note numbers follow their dates:** one dated before the last issued one of its series and year is
+  refused. Invoices and bills entered as balances from before Lifer are numbered apart (`INV-OB-2025-0001`) and exempt.
+- On a credit note or supplier refund, each line of a stocked product has a switch: **the goods come back / go back**
+  (on by default) or **only the price changes** (a discount after the sale, a correction). Price only, the stock, its value and
+  the cost of goods sold don't move; a lower supplier price goes to *Stock differences*.
 - A quote can't be invoiced, nor an invoice credited, for more than its quantities. Partial invoices are fine.
 - **Stock moves when the invoice or bill is issued.** There are no separate delivery notes.
 - **Payments** can be partial, cover several documents (oldest first), or exceed what is owed: the rest is kept as an
@@ -333,14 +343,15 @@ Amounts are whole numbers of the currency's smallest unit, so nothing is ever of
 - **Cash and bank:** balances, transfers, owner's money in and out, loans, tax paid. Tick a bank account's movements against the
   statement to find what is missing.
 - **Reports:** profit and loss, balance sheet, who owes what by age (not due, 1–30, 31–60, 61–90, over 90 days), tax on
-  sales and purchases by invoice date, and the journal. All export to CSV.
+  sales and purchases per tax by invoice date (per-document taxes on their own rows), and the journal. All export to CSV.
 - **Entries by hand** need equal debits and credits. They can't touch the customers, suppliers and stock accounts, which only
   documents, payments and counts change.
 - **Closing a period** refuses anything dated in it. Drafts must be issued or deleted first. You can reopen it later.
 - **Before Lifer:** enter opening money, stock and unpaid invoices. They go to "Opening balances", not to this year's result.
 
 ### Staff *(hr.py)*
-- Employees with a monthly gross salary and yearly paid leave. Leave is counted Monday to Friday, in half days if needed.
+- Employees with a monthly gross salary and yearly paid leave. Leave is counted on the working days of the business, in half
+  days if needed.
 - **Payroll:** prepare the month, check the payslips, issue, then record what you paid. Salary is reduced for unpaid leave and for a
   month that someone joined or left, by working days.
 - Deductions and employer contributions are percentages of the gross pay or fixed amounts that **you** define. Lifer knows no
@@ -360,7 +371,8 @@ Amounts are whole numbers of the currency's smallest unit, so nothing is ever of
 ### Two devices
 - Each extra synced device numbers in its own series (`INV-B-2026-0001`), so two devices never give the same number offline.
 - After a sync Lifer checks the books and shows **To check in your books** on the dashboard when, for example, the same invoice was
-  paid twice on two devices or a record arrived in a closed period. It warns and changes nothing.
+  paid twice on two devices, a record arrived in a closed period, or synced invoice numbers are out of date order. It warns and
+  changes nothing.
 
 ### Not included
 Employee logins, several currencies in one business, recurring invoices, electronic invoicing, bank connections, depreciation, a

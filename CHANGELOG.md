@@ -13,11 +13,19 @@ a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lif
   payments and advances, stock with average cost, cash and bank accounts, accounting reports with period closing and CSV
   export, employees, leave and payroll. One currency per business, with your own taxes and payroll rules.
 - **Employee tasks and rewards:** tasks earn points, and points buy leave days, salary bonuses or any reward you define.
+- **Credit notes and refunds can change only the price:** a switch per stocked line says whether goods come back or go back.
+- **Working week:** payroll and leave count the days your business works (Monday to Friday, Sunday to Thursday, Monday
+  to Saturday or any days).
+- **Per-document taxes** such as a stamp duty, charged once per invoice. The tax report has one row per tax.
+- **Invoice and credit note numbers follow their dates:** issuing one dated before the last one is refused.
+- Documentation: [docs/BUSINESS.md](docs/BUSINESS.md), the complete guide to business accounts.
 - `--demo` also creates a sample business.
 
 ### Dependencies
 
-- New: [fpdf2](https://github.com/py-pdf/fpdf2) (LGPL-3.0), for the PDF documents.
+- New: [fpdf2](https://github.com/py-pdf/fpdf2) 2.8.9 (LGPL-3.0), for the PDF documents. 2.9.0 needs Python 3.11,
+  and Lifer supports 3.10.
+- `run.sh` reinstalls the requirements when `requirements.txt` changed.
 
 ### Fixed
 

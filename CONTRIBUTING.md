@@ -12,7 +12,9 @@ python3 -m venv .venv
 ./run.sh --demo        # the app with sample data, in data/demo/
 ```
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first: it shows where things live and how the main flows work.
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first: it shows where things live and how the main flows work. For
+business accounts (`src/lifer/business/`), read [docs/BUSINESS.md → Changing it](docs/BUSINESS.md#code-map): the journal,
+the lock triggers and how to add a table or a rule without breaking the books.
 
 ## Make the change
 
