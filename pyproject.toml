@@ -1,6 +1,6 @@
 [project]
 name = "lifer"
-version = "1.0.0"
+version = "1.0.1"
 description = "Lifer — plan grand tasks, lock work sessions, track work, daily reports and rewards."
 requires-python = ">=3.10"
 dependencies = ["flet==1.1.4", "flet-notifications==1.1.4", "certifi", "tzdata"]

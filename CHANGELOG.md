@@ -3,11 +3,12 @@
 All notable changes to Lifer. Versions follow `version` in `pyproject.toml`. Each release is published from
 a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lifer/releases).
 
-## 1.0.0 (unreleased)
+## 1.0.1 (unreleased)
 
 The first public release, under the new name **Lifer** (the app used to be called Momentum).
 
 ### Features
+
 - Grand tasks with sub tasks to any depth, automatic deadlines (phases or parallel), and a suggested deadline for new goals.
 - Locked weekly work schedule, smart daily plan, time blocks, exception days and the at-risk helper.
 - Today screen with check-in/out, focus timer and Pomodoro, work logging (yesterday until noon), inbox, notes and
@@ -20,6 +21,7 @@ The first public release, under the new name **Lifer** (the app used to be calle
 - Apps for Android, Linux and Windows, built and released by GitHub Actions.
 
 ### Changed by the rename
+
 - **Android:** the application id is now `app.lifer.lifer` and the APK is signed with a new release key. Lifer installs
   next to the old Momentum app instead of over it. Move your data with cloud sync (see
   [docs/BUILDING.md](docs/BUILDING.md#moving-from-the-old-momentum-app)).
