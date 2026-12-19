@@ -36,7 +36,7 @@ except BaseException:
     traceback.print_exc(); print("EXIT CODE: 1")
 PY
 wpy() { log=$1; shift; $WINE 'C:\py\pythonw.exe' 'C:\run.py' "C:\\$log" "$@" </dev/null >/dev/null 2>&1; tail -3 "$C/$log"; }
-[ -d "$SP/flet" ] || { wpy ensurepip.log ensurepip --upgrade; wpy pip.log pip install --no-warn-script-location "flet[all]==1.1.4" certifi tzdata fpdf2==2.9.0 pyinstaller; }
+[ -d "$SP/flet" ] || { wpy ensurepip.log ensurepip --upgrade; wpy pip.log pip install --no-warn-script-location "flet[all]==1.1.4" certifi tzdata fpdf2==2.8.9 pyinstaller; }
 # the Flet window program, downloaded here (wine's own download of it breaks)
 mkdir -p "$SP/flet_desktop/app"
 [ -f "$SP/flet_desktop/app/flet-windows.zip" ] || \
