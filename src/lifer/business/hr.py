@@ -12,7 +12,7 @@ from typing import Optional
 
 from ..db import Database, d2s, s2d
 from ..i18n import N_, _
-from . import core, ledger
+from . import core, ledger, work
 from .money import PERCENT, rnd
 
 LEAVE_NAMES = {"paid": N_("Paid leave"), "sick": N_("Sick leave"), "unpaid": N_("Unpaid leave")}
@@ -52,8 +52,10 @@ def save_employee(db: Database, data: dict, employee_id: Optional[int] = None) -
 def remove_employee(db: Database, employee_id: int) -> None:
     if db.scalar("SELECT 1 FROM biz_payslips WHERE employee_id=? LIMIT 1", (employee_id,)):
         raise ValueError(_("This employee has payslips. Set the last day instead."))
-    db.x("DELETE FROM biz_leaves WHERE employee_id=?", (employee_id,))
-    db.x("DELETE FROM biz_employees WHERE id=?", (employee_id,))
+    with db.tx() as c:
+        work.forget(c, employee_id)
+        c.execute("DELETE FROM biz_leaves WHERE employee_id=?", (employee_id,))
+        c.execute("DELETE FROM biz_employees WHERE id=?", (employee_id,))
 
 
 # ---------------------------------------------------------------- leave
@@ -103,10 +105,10 @@ def _part(lv, start: date, end: date) -> Fraction:
 
 
 def leave_left(db: Database, emp, year: int) -> int:
-    """Half days of paid leave left in a year."""
+    """Half days of paid leave left in a year, with the days won as rewards."""
     used = sum((_part(lv, date(year, 1, 1), date(year, 12, 31)) for lv in leaves(db, emp["id"])
                 if lv["type"] == "paid" and lv["status"] == "approved"), Fraction(0))
-    return emp["leave_days"] - rnd(used)
+    return emp["leave_days"] + work.extra_leave(db, emp["id"], year) - rnd(used)
 
 
 # ---------------------------------------------------------------- pay rules
@@ -169,7 +171,7 @@ def slips(db: Database, run_id: int) -> list:
 
 
 def start_run(db: Database, month: str) -> int:
-    """A draft payroll for a month, with one payslip per person who worked in it."""
+    """A draft payroll for a month, with one payslip per person who worked in it and the bonuses they won."""
     first, last = month_bounds(month)
     if any(r["month"] == month and not r["reversed"] and not r["reverses_id"] for r in runs(db)):
         raise ValueError(_("This month already has a payroll."))
@@ -178,8 +180,9 @@ def start_run(db: Database, month: str) -> int:
         raise ValueError(_("Nobody worked in this month."))
     with db.tx() as c:
         rid = c.execute("INSERT INTO biz_payroll_runs(month,date) VALUES(?,?)", (month, d2s(last))).lastrowid
+        won = work.take_bonuses(c, rid, last, [e["id"] for e in who])
         for e in who:
-            _write(c, rid, e["id"], _slip(db, e, month))
+            _write(c, rid, e["id"], _slip(db, e, month, won.get(e["id"], 0)))
         _sum(c, rid)
     return rid
 
@@ -203,13 +206,17 @@ def _draft(db: Database, run_id: int):
 
 
 def recompute(db: Database, run_id: int, bonuses: Optional[dict[int, int]] = None) -> None:
-    """Calculate the payslips of a draft again (salaries, leave or rules changed). bonuses: employee id -> amount."""
+    """Calculate the payslips of a draft again (salaries, leave or rules changed, bonuses won since).
+    bonuses: employee id -> the amount to set instead."""
     r = _draft(db, run_id)
     keep = {s["employee_id"]: s["bonus"] for s in slips(db, run_id)}
     keep.update(bonuses or {})
     if any(v < 0 for v in keep.values()):
         raise ValueError(_("Not a valid number"))
     with db.tx() as c:
+        if bonuses is None:
+            for eid, won in work.take_bonuses(c, run_id, month_bounds(r["month"])[1], list(keep)).items():
+                keep[eid] += won
         c.execute("DELETE FROM biz_payslips WHERE run_id=?", (run_id,))
         for eid, bonus in keep.items():
             e = employee(db, eid)
@@ -221,6 +228,7 @@ def recompute(db: Database, run_id: int, bonuses: Optional[dict[int, int]] = Non
 def delete_run(db: Database, run_id: int) -> None:
     _draft(db, run_id)
     with db.tx() as c:
+        work.release_bonuses(c, run_id)
         c.execute("DELETE FROM biz_payslips WHERE run_id=?", (run_id,))
         c.execute("DELETE FROM biz_payroll_runs WHERE id=?", (run_id,))
 
@@ -267,5 +275,6 @@ def reverse_run(db: Database, run_id: int) -> int:
             _write(c, new, s["employee_id"], {"employee": s["employee"], "lines": "[]", **{
                 k: -s[k] for k in ("salary", "bonus", "absence", "gross", "deductions", "employer", "net")}})
         _sum(c, new)
+        work.release_bonuses(c, run_id)
         c.execute("UPDATE biz_payroll_runs SET status='issued' WHERE id=?", (new,))
     return new

@@ -83,6 +83,7 @@ tests run without a window.
 | `src/lifer/business/docs.py` | Quotes, invoices, orders, bills, credit notes: drafts, issuing, numbers, stock cost, payments |
 | `src/lifer/business/ledger.py` | Expenses, transfers, entries by hand, closing, reports, CSV, the check of the books |
 | `src/lifer/business/hr.py` | Employees, leave, payroll |
+| `src/lifer/business/work.py` | Tasks of employees, points, rewards (leave and bonuses are read by `hr.py`) |
 | `src/lifer/business/pdf.py`, `arabic.py` | PDF documents and payslips; Arabic letter joining and text direction |
 | `src/lifer/business/demo.py` | The sample business for `--demo` |
 | `src/lifer/i18n.py`, `lang_fr.py`, `lang_ar.py` | Translation lookup, localized dates and durations, French and Arabic texts |
@@ -405,7 +406,7 @@ app itself is open.
 | `test_core.py` | Task tree, date layout, the planner, schedules and their locks, logs, reports and scoring, credits |
 | `test_features.py` | Planning helpers, habits, reminders, the desktop helper, backups, undo, data folder and database-file rename |
 | `test_accounts.py` | Account list, separate data, removal, cloud ownership, tables added by an update, reminders of several accounts |
-| `test_business.py` | Amounts and taxes, documents, payments, stock cost, reports, closing, payroll, PDF, numbering on two synced devices |
+| `test_business.py` | Amounts and taxes, documents, payments, stock cost, reports, closing, payroll, employee tasks and rewards, PDF, numbering on two synced devices |
 | `test_i18n.py` | Every wrapped text has French and Arabic translations with the same placeholders |
 | `test_sync.py` | Sync between simulated devices against `hrana_mock.py`, a local stand-in for Turso's HTTP API |
 

@@ -12,6 +12,7 @@ a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lif
 - **Business accounts:** quotes, invoices and credit notes with PDF export, purchase orders and supplier bills, expenses,
   payments and advances, stock with average cost, cash and bank accounts, accounting reports with period closing and CSV
   export, employees, leave and payroll. One currency per business, with your own taxes and payroll rules.
+- **Employee tasks and rewards:** tasks earn points, and points buy leave days, salary bonuses or any reward you define.
 - `--demo` also creates a sample business.
 
 ### Dependencies

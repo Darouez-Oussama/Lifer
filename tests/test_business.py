@@ -418,7 +418,7 @@ def test_two_devices_sell_offline(tmp_path):
 
 
 # ---------------------------------------------------------------- ledger
-from lifer.business import hr, ledger  # noqa: E402
+from lifer.business import hr, ledger, work  # noqa: E402
 
 Y0, YE = date(T.year, 1, 1), date(T.year, 12, 31)
 
@@ -666,3 +666,107 @@ def test_the_sample_business_has_clean_books(tmp_path):
     assert all(i["on_hand"] >= 0 for i in core.items(db) if i["stocked"])
     assert {r.kind for r in docs.listing(db, *docs.KIND_NAMES)} >= {"quote", "invoice", "credit", "order", "bill"}
     db.close()
+
+
+# ---------------------------------------------------------------- tasks, points, rewards
+@pytest.fixture
+def lina(db):
+    return hr.save_employee(db, {"name": "Lina", "salary": 200000, "leave_days": 40, "start_date": "2020-01-01"})
+
+
+def job(db, who, points=20, **kw):
+    return work.save_task(db, {"title": "Pack the order", "employee_id": who, "points": points, **kw})
+
+
+def test_tasks_earn_points_and_late_ones_half(db, lina):
+    ago = lambda n: str(T - timedelta(days=n))  # noqa: E731
+    a, b = job(db, lina, due_date=str(T)), job(db, lina, 15, due_date=ago(2))
+    c = job(db, None, 50)
+    assert [t["id"] for t in work.late(db)] == [b] and [t["id"] for t in work.tasks(db)] == [b, a, c]
+    assert [t["id"] for t in work.tasks(db, employee_id=0)] == [c]
+    assert (work.finish(db, a), work.finish(db, b), work.finish(db, c)) == (20, 8, 0)
+    assert work.finish(db, a) == 20 and work.balance(db, lina) == 28                 # finishing twice pays once
+    work.save_task(db, {"done_at": ago(2)}, b)                                      # it was done in time, recorded later
+    assert work.balance(db, lina) == 35
+    for bad in ({"done_at": str(T + timedelta(days=1))}, {"title": " "}, {"points": -1}):
+        with pytest.raises(ValueError):
+            work.save_task(db, bad, b)
+    with pytest.raises(ValueError):
+        work.delete_task(db, a)
+    work.reopen(db, a)
+    work.delete_task(db, a)
+    assert work.balance(db, lina) == 15 and work.task(db, a) is None
+    work.add_points(db, lina, -5, "Late again")
+    row = work.board(db, hr.employees(db))[0]
+    assert row["balance"] == 10 and [h["points"] for h in work.history(db, lina)].count(-5) == 1
+
+
+def test_points_buy_leave(db, lina):
+    r = work.save_reward(db, "A day of leave", "leave", 100, 2)
+    work.add_points(db, lina, 150)
+    e = hr.employee(db, lina)
+    c = work.give(db, lina, r)
+    assert work.balance(db, lina) == 50 and hr.leave_left(db, e, T.year) == 42 and hr.leave_left(db, e, T.year + 1) == 40
+    with pytest.raises(ValueError):
+        work.give(db, lina, r)                                                       # 50 points are not enough
+    work.save_reward(db, "A day of leave", "leave", 10, 8, r)                        # later changes don't touch it
+    assert work.balance(db, lina) == 50 and hr.leave_left(db, e, T.year) == 42
+    work.cancel(db, c)
+    assert work.balance(db, lina) == 150 and hr.leave_left(db, e, T.year) == 40
+    with pytest.raises(ValueError):
+        work.cancel(db, c)
+    work.set_reward_active(db, r, False)
+    with pytest.raises(ValueError):
+        work.give(db, lina, r)
+    for bad in (("", "leave", 1, 1), ("x", "leave", 0, 1), ("x", "bonus", 5, 0), ("x", "nope", 5, 1)):
+        with pytest.raises(ValueError):
+            work.save_reward(db, *bad)
+
+
+def test_bonuses_are_paid_once_by_the_payroll(db, lina):
+    r = work.save_reward(db, "Bonus", "bonus", 10, 5000)
+    work.add_points(db, lina, 100)
+    month = "2026-06"
+    c = work.give(db, lina, r, date(2026, 6, 10))
+    work.give(db, lina, r, date(2026, 7, 1))                                         # for the next month
+    bonus = lambda rid: hr.slips(db, rid)[0]["bonus"]  # noqa: E731
+    rid = hr.start_run(db, month)
+    assert bonus(rid) == 5000
+    with pytest.raises(ValueError):
+        work.cancel(db, c)
+    work.give(db, lina, r, date(2026, 6, 20))
+    hr.recompute(db, rid)
+    hr.recompute(db, rid)
+    assert bonus(rid) == 10000                                                       # the new one was added, once
+    hr.recompute(db, rid, {lina: 12000})
+    hr.recompute(db, rid)
+    assert bonus(rid) == 12000
+    hr.delete_run(db, rid)
+    rid = hr.start_run(db, month)
+    assert bonus(rid) == 10000
+    hr.issue_run(db, rid)
+    hr.reverse_run(db, rid)
+    again = hr.start_run(db, month)
+    assert bonus(again) == 10000
+    hr.issue_run(db, again)
+    assert bonus(hr.start_run(db, "2026-07")) == 5000
+    sheet_ok(db)
+
+
+def test_removing_an_employee_frees_the_tasks(db, lina):
+    t = job(db, lina)
+    work.add_points(db, lina, 100)
+    work.give(db, lina, work.save_reward(db, "Lunch", "other", 50))
+    hr.remove_employee(db, lina)
+    assert work.task(db, t)["employee_id"] is None and not work.claims(db) and not db.q("SELECT * FROM biz_points")
+
+
+def test_reminder_for_tasks_due(db, lina):
+    from datetime import datetime
+    from lifer import reminders
+    job(db, lina, due_date=str(T + timedelta(days=1)))
+    work.finish(db, job(db, lina, due_date=str(T + timedelta(days=1))))
+    got = reminders.upcoming(db, datetime.combine(T, datetime.min.time()))
+    assert [(r.key, r.body) for r in got] == [(f"bt:{T + timedelta(days=1)}", "Pack the order (Lina)")]
+    db.set_setting("notif_tasks", "0")
+    assert not reminders.upcoming(db, datetime.combine(T, datetime.min.time()))

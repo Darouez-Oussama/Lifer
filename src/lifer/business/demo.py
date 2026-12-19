@@ -5,7 +5,7 @@ import random
 from datetime import date, timedelta
 
 from ..db import Database, d2s
-from . import core, docs, hr, ledger
+from . import core, docs, hr, ledger, work
 
 
 def seed(db: Database) -> None:
@@ -119,3 +119,20 @@ def seed(db: Database) -> None:
     docs.count_stock(db, shade, max(0, left(shade) - 1) * 1000, ago(1), "Monthly count")
     hr.save_leave(db, lina, "paid", ago(30), ago(26))
     hr.save_leave(db, sam, "paid", T + timedelta(days=14), T + timedelta(days=18), status="requested", note="Family visit")
+    # tasks, points and rewards
+    for name, kind, cost, value in (("Half a day of leave", "leave", 50, 1), ("A day of leave", "leave", 100, 2),
+                                    ("Bonus of 50", "bonus", 120, 5_000), ("Lunch for two", "other", 60, 0)):
+        work.save_reward(db, name, kind, cost, value)
+    for n, (title, who, pts, took) in enumerate((
+            ("Assemble ten desk lamps", lina, 40, -1), ("Call the customers with late invoices", sam, 20, 0), ("Clean the workshop", lina, 15, 2),
+            ("Update the price list", sam, 25, 0), ("Pack the hotel order", lina, 30, 0), ("Photograph the new shade", sam, 20, 1))):
+        due = ago(40 - 7 * n)
+        work.save_task(db, {"title": title, "employee_id": who, "points": pts, "due_date": d2s(due), "status": "done",
+                            "done_at": d2s(due + timedelta(days=took))})
+    work.add_points(db, lina, 15, "Helped a new customer", ago(9))
+    work.give(db, lina, 1, ago(4))
+    for title, who, pts, due, prio, status in (
+            ("Order packing material", sam, 15, ago(1), 1, "todo"), ("Finish the floor lamp for the showroom", lina, 40, T, 0, "doing"),
+            ("Count the stock of shades", sam, 20, T + timedelta(days=3), 2, "todo"), ("Sharpen the cutting tools", None, 10, None, 3, "todo")):
+        work.save_task(db, {"title": title, "employee_id": who, "points": pts, "due_date": d2s(due) if due else None,
+                            "priority": prio, "status": status})

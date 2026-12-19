@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import flet as ft
 
-from ...business import core, docs, hr, ledger
+from ...business import core, docs, hr, ledger, work
 from ...db import d2s, s2d
 from ...i18n import _, dt
 from ..charts import column_chart, legend
@@ -57,6 +57,10 @@ def todo_rows(app) -> list[ft.Control]:
     if short_:
         rows.append(line(P, _("Products to buy again"), ", ".join(r["name"] for r in short_[:4]),
                          mark(ft.Icons.INVENTORY_2_ROUNDED, P.warn), [amount(P, str(len(short_)))], go("products", products_tab="stock")))
+    behind = work.late(db)
+    if behind:
+        rows.append(line(P, _("Late tasks"), ", ".join(t["title"] for t in behind[:4]), mark(ft.Icons.TASK_ALT_ROUNDED, P.warn),
+                         [amount(P, str(len(behind)))], go("work", work_tab="todo", work_who="all")))
     asked = [x for x in hr.leaves(db) if x["status"] == "requested"]
     if asked:
         rows.append(line(P, _("Leave to decide"), ", ".join(dict.fromkeys(x["name"] for x in asked)),

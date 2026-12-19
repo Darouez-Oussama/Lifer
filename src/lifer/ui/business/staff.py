@@ -12,6 +12,7 @@ from ...i18n import _, dt
 from ..components import card, dropdown, empty, field, ghost_btn, icon_btn, muted, pill, primary_btn, section, segmented
 from .common import (amount, attempt, cash_picker, date_pick, form, iso, line, listing, need, number, pair, read_money,
                      save_file, table, tabs)
+from . import points
 
 
 def days_text(half: int) -> str:
@@ -365,8 +366,9 @@ def view(app) -> ft.Control:
     if r is not None:
         return run_page(app, r)
     tab, bar = tabs(app, "staff_tab", [("people", _("Employees")), ("leave", _("Leave")), ("payroll", _("Payroll")),
-                                       ("rules", _("Pay rules"))])
+                                       ("rules", _("Pay rules")), ("rewards", _("Rewards"))])
     body, text, fn = {"people": (employees, _("New employee"), employee_form), "leave": (leave, _("New leave"), leave_form),
-                      "payroll": (payroll, _("New payroll"), run_form), "rules": (rules, _("New pay rule"), rule_form)}[tab]
+                      "payroll": (payroll, _("New payroll"), run_form), "rules": (rules, _("New pay rule"), rule_form),
+                      "rewards": (points.tab, _("Give a reward"), points.give_form)}[tab]
     return app.scaffold(app.header(_("Staff"), actions=[primary_btn(P, text, lambda e: fn(app), ft.Icons.ADD_ROUNDED)]),
                         [bar] + body(app))

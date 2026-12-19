@@ -43,6 +43,7 @@ BUSINESS_NAV = [
     ("contacts", N_("Contacts"), "CONTACTS_OUTLINED", "CONTACTS_ROUNDED"),
     ("cash", N_("Cash and bank"), "ACCOUNT_BALANCE_OUTLINED", "ACCOUNT_BALANCE_ROUNDED"),
     ("accounting", N_("Accounting"), "MENU_BOOK_OUTLINED", "MENU_BOOK_ROUNDED"),
+    ("work", N_("Tasks"), "TASK_ALT_OUTLINED", "TASK_ALT_ROUNDED"),
     ("staff", N_("Staff"), "BADGE_OUTLINED", "BADGE_ROUNDED"),
     ("settings", N_("Settings"), "SETTINGS_OUTLINED", "SETTINGS_ROUNDED"),
 ]

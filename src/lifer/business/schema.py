@@ -307,15 +307,60 @@ CREATE TABLE IF NOT EXISTS biz_payslips (
     lines        TEXT NOT NULL DEFAULT '[]'       -- JSON copy of the rules applied
 );
 CREATE INDEX IF NOT EXISTS ix_biz_payslips_run ON biz_payslips(run_id);
+-- Work given to employees, the points it earns and the rewards they buy (business/work.py).
+CREATE TABLE IF NOT EXISTS biz_tasks (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    title        TEXT NOT NULL,
+    description  TEXT NOT NULL DEFAULT '',
+    employee_id  INTEGER,
+    due_date     TEXT,
+    priority     INTEGER NOT NULL DEFAULT 2,      -- 0 urgent .. 3 low
+    status       TEXT NOT NULL DEFAULT 'todo',    -- todo | doing | done
+    points       INTEGER NOT NULL DEFAULT 0,
+    earned       INTEGER NOT NULL DEFAULT 0,      -- what it gave when it was done
+    done_at      TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_biz_tasks_employee ON biz_tasks(employee_id);
+CREATE TABLE IF NOT EXISTS biz_points (           -- given or taken away by hand
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id  INTEGER NOT NULL,
+    date         TEXT NOT NULL,
+    points       INTEGER NOT NULL,
+    reason       TEXT NOT NULL DEFAULT '',
+    created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS biz_rewards (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    name      TEXT NOT NULL,
+    kind      TEXT NOT NULL,                      -- leave | bonus | other
+    cost      INTEGER NOT NULL,                   -- points
+    value     INTEGER NOT NULL DEFAULT 0,         -- half days of leave, or money
+    active    INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS biz_reward_claims (    -- rewards given; name, kind, value and cost are copies
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id  INTEGER NOT NULL,
+    reward_id    INTEGER NOT NULL,
+    date         TEXT NOT NULL,
+    name         TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    value        INTEGER NOT NULL DEFAULT 0,
+    cost         INTEGER NOT NULL,
+    run_id       INTEGER,                         -- the payroll that pays a bonus
+    status       TEXT NOT NULL DEFAULT 'given',   -- given | cancelled
+    created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 """
 
 TABLES = ["biz_accounts", "biz_contacts", "biz_taxes", "biz_items", "biz_docs", "biz_doc_lines", "biz_doc_taxes",
           "biz_cash_accounts", "biz_payments", "biz_allocations", "biz_expenses", "biz_transfers",
           "biz_stock_adjustments", "biz_entries", "biz_entry_lines", "biz_closings", "biz_cleared", "biz_devices",
-          "biz_employees", "biz_leaves", "biz_pay_rules", "biz_payroll_runs", "biz_payslips"]
+          "biz_employees", "biz_leaves", "biz_pay_rules", "biz_payroll_runs", "biz_payslips",
+          "biz_tasks", "biz_points", "biz_rewards", "biz_reward_claims"]
 # Tables that hold the owner's own work (the others start with default rows).
 CONTENT_TABLES = ("biz_contacts", "biz_items", "biz_docs", "biz_payments", "biz_expenses", "biz_entries",
-                  "biz_employees")
+                  "biz_employees", "biz_tasks")
 
 # ---------------------------------------------------------------- locks
 _LOCKED_TO = "(SELECT coalesce((SELECT lock_date FROM biz_closings ORDER BY created_at DESC, id DESC LIMIT 1), ''))"

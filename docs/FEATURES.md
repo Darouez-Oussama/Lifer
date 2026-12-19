@@ -10,7 +10,7 @@ brackets, so you can check it.
 - [Scoring and motivation](#scoring-and-motivation): the daily report, credits, levels, badges, habits, the weekly review
 - [Views](#views): dashboard, calendar, statistics
 - [Accounts](#accounts-accountspy): several personal and business accounts side by side
-- [Business accounts](#business-accounts-business): sales, purchases, stock, accounting, staff
+- [Business accounts](#business-accounts-business): sales, purchases, stock, accounting, staff, employee tasks and rewards
 - [Your data](#your-data): cloud sync, backups, calendar export, notifications, languages
 - [Troubleshooting](#troubleshooting)
 
@@ -345,6 +345,17 @@ Amounts are whole numbers of the currency's smallest unit, so nothing is ever of
   month that someone joined or left, by working days.
 - Deductions and employer contributions are percentages of the gross pay or fixed amounts that **you** define. Lifer knows no
   country's payroll, tax or invoicing law: check the rules with an accountant.
+
+### Tasks, points and rewards for employees *(work.py)*
+- **Tasks** go to one employee (or nobody yet), with a priority, points and an optional due date. The dashboard lists late ones and
+  a reminder names those due today.
+- A finished task gives **all its points on time and half of them (rounded up) when late**. You can correct the date it was done.
+  Reopening takes the points back. Points can also be given or taken by hand.
+- **Rewards** (Staff → Rewards) cost points and give leave days, a salary bonus or anything else you name. An employee needs enough
+  points. Editing a reward never changes the ones already given.
+- Leave won is added to the paid leave of the year of the reward. A bonus goes into the next payroll prepared for that month or
+  later (or with **Calculate again** on a draft). If that payroll is deleted or cancelled, the bonus waits for the next one.
+- Cancelling a reward returns the points, unless its bonus is already in a payroll.
 
 ### Two devices
 - Each extra synced device numbers in its own series (`INV-B-2026-0001`), so two devices never give the same number offline.
