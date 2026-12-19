@@ -377,6 +377,13 @@ class Database:
             self.conn.executescript(SCHEMA)
             self.kind = kind or self.scalar("SELECT value FROM settings WHERE key=?", (KIND_SETTING,), PERSONAL)
             self.synced_tables = list(SYNCED_TABLES)
+            self.content_tables = ("tasks", "schedule_plans", "work_sessions", "work_logs")
+            if self.business:
+                from .business import schema as biz
+                self.conn.executescript(biz.SCHEMA)
+                self.synced_tables += biz.TABLES
+                self.content_tables = biz.CONTENT_TABLES
+                biz.install_views(self.conn)
             self._add_columns()
             self._install_triggers()
             self._seed()
@@ -474,9 +481,18 @@ class Database:
     def _install_triggers(self) -> None:
         """(Re)create the lock triggers and the change-tracking triggers used by cloud sync."""
         c = self.conn
-        for name, body in LOCK_TRIGGERS.items():
-            c.execute(f"DROP TRIGGER IF EXISTS {name}")
-            c.execute(f"CREATE TRIGGER {name} {body}")
+        have = {r[0]: r[1] for r in c.execute("SELECT name, sql FROM sqlite_master WHERE type='trigger'")}
+
+        def install(name: str, sql: str) -> None:
+            if have.get(name) != sql:
+                c.execute(f"DROP TRIGGER IF EXISTS {name}")
+                c.execute(sql)
+        locks = dict(LOCK_TRIGGERS)
+        if self.business:
+            from .business.schema import lock_triggers
+            locks.update(lock_triggers(_NOT_SYNCING))
+        for name, body in locks.items():
+            install(name, f"CREATE TRIGGER {name} {body}")
         track = "(SELECT enabled = 1 AND applying = 0 FROM _sync_state WHERE id = 1)"
         for t in self.synced_tables:
             pks = self.pk_cols(t)
@@ -486,9 +502,8 @@ class Database:
                 if t == "settings":
                     cond += " AND NOT " + LOCAL_SETTING_SQL.format(k=f"{ref}.key")
                 pk_json = "json_array(" + ", ".join(f"{ref}.{p}" for p in pks) + ")"
-                c.execute(f"DROP TRIGGER IF EXISTS {name}")
-                c.execute(f"CREATE TRIGGER {name} AFTER {ev} ON {t} WHEN {cond} "
-                          f"BEGIN INSERT INTO _sync_log(tbl, pk) VALUES ('{t}', {pk_json}); END")
+                install(name, f"CREATE TRIGGER {name} AFTER {ev} ON {t} WHEN {cond} "
+                              f"BEGIN INSERT INTO _sync_log(tbl, pk) VALUES ('{t}', {pk_json}); END")
         c.commit()
 
     def backup_to(self, dst: str | Path, keep_secrets: bool = False) -> None:
@@ -520,6 +535,9 @@ class Database:
         for k, v in DEFAULT_SETTINGS.items():
             self.conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
         self.conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (KIND_SETTING, self.kind))
+        if self.business:
+            from .business.core import seed
+            seed(self.conn)
         if not self.conn.execute("SELECT 1 FROM reward_catalog LIMIT 1").fetchone():
             self.conn.executemany("INSERT INTO reward_catalog(title,icon,cost) VALUES(?,?,?)", DEFAULT_REWARDS)
         self.conn.commit()

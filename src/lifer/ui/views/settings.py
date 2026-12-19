@@ -509,8 +509,9 @@ def view(app) -> ft.Control:
     header = app.header(_("Settings"))
     from ..accounts_ui import accounts_card
     if app.business:
+        from ..business.setup import settings_cards
         return app.scaffold(header, [ft.ResponsiveRow([
-            ft.Column([reveal(accounts_card(app), 0), reveal(language, 1), reveal(appearance, 1)], spacing=16,
+            ft.Column([*(reveal(c, 0) for c in settings_cards(app)), reveal(accounts_card(app), 1), reveal(language, 1), reveal(appearance, 1)], spacing=16,
                       col={"xs": 12, "lg": 6}),
             ft.Column([reveal(cloud_card(app), 2), reveal(data, 3), reveal(about, 4)], spacing=16,
                       col={"xs": 12, "lg": 6}),

@@ -284,8 +284,7 @@ class CloudSync:
 
     # ---- connect / disconnect --------------------------------------------
     def local_has_data(self) -> bool:
-        return any(self.db.scalar(f"SELECT 1 FROM {t} LIMIT 1") for t in
-                   ("tasks", "schedule_plans", "work_sessions", "work_logs"))
+        return any(self.db.scalar(f"SELECT 1 FROM {t} LIMIT 1") for t in self.db.content_tables)
 
     def inspect(self, url: str, token: str) -> dict:
         """Test the credentials and tell whether the cloud already holds data."""
@@ -294,8 +293,8 @@ class CloudSync:
             self._schema_ok = False
             self._check_owner(cl)
             self._ensure_schema(cl)
-            n = cl.query("SELECT (SELECT count(*) FROM tasks) + (SELECT count(*) FROM schedule_plans) "
-                         "+ (SELECT count(*) FROM work_logs) + (SELECT count(*) FROM _changes)")[0][0]
+            n = cl.query("SELECT (SELECT count(*) FROM _changes) + " +
+                         " + ".join(f"(SELECT count(*) FROM {t})" for t in self.db.content_tables))[0][0]
         return {"remote_has_data": bool(n), "local_has_data": self.local_has_data()}
 
     def connect(self, url: str, token: str, mode: str) -> None:

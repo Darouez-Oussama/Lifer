@@ -37,6 +37,8 @@ NAV = [
 ]
 BUSINESS_NAV = [
     ("dashboard", N_("Dashboard"), "SPACE_DASHBOARD_OUTLINED", "SPACE_DASHBOARD_ROUNDED"),
+    ("contacts", N_("Contacts"), "CONTACTS_OUTLINED", "CONTACTS_ROUNDED"),
+    ("products", N_("Products"), "INVENTORY_2_OUTLINED", "INVENTORY_2_ROUNDED"),
     ("settings", N_("Settings"), "SETTINGS_OUTLINED", "SETTINGS_ROUNDED"),
 ]
 MOBILE_MAIN = ["dashboard", "today", "tasks", "calendar"]  # default phone tabs (Settings lets you pick 4)
@@ -177,6 +179,8 @@ class App:
     def welcome(self):
         """What an account shows when it opens: the first-launch guide, the morning recap, new badges."""
         if self.business:
+            from .business.setup import maybe_setup
+            maybe_setup(self)
             return
         from .onboarding import maybe_onboard
         from .recap import maybe_recap
