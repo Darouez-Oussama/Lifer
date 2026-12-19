@@ -338,7 +338,7 @@ app itself is open.
 
 ```mermaid
 flowchart LR
-    push["push to main /<br/>pull request /<br/>tag v*"] --> test["test<br/>pytest on Python 3.10 + 3.12"]
+    push["push to main or dev /<br/>pull request /<br/>tag v*"] --> test["test<br/>pytest on Python 3.10 + 3.12"]
     test --> lin["build-linux<br/>build_linux.sh"]
     test --> win["build-windows<br/>build_windows.bat"]
     test --> apk["build-android<br/>flet build apk (signed)"]
