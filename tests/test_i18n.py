@@ -60,6 +60,16 @@ def test_catalogs_have_no_stale_keys():
     assert set(FR) == set(AR), sorted(set(FR) ^ set(AR))
 
 
+def test_stored_texts_with_values_are_declared():
+    """E_("… {0} …") is translated back from the database only when it is listed in i18n.STORED."""
+    used = set()
+    for p in (Path(__file__).resolve().parents[1] / "src" / "lifer").rglob("*.py"):
+        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "E_" and "{" in n.args[0].value:
+                used.add(n.args[0].value)
+    assert used and used <= set(i18n.STORED)
+
+
 def test_translate_and_dates():
     try:
         i18n.set_lang("fr")

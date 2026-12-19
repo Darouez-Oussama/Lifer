@@ -26,6 +26,8 @@ sync to a free cloud database that you own.
   you choose. There are also levels, badges, habits and a weekly review.
 - **Yours, everywhere.** Local-first storage, daily backups, optional sync across devices through your own free
   [Turso](https://turso.tech) database, reminders, and calendar export.
+- **A business side too.** Add business accounts next to your personal one: invoices, expenses, stock, accounting and
+  payroll, kept apart from your own planning.
 
 The full feature guide is in [docs/FEATURES.md](docs/FEATURES.md).
 

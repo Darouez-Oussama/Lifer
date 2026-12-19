@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Callable, Optional
 
 from .i18n import _
-from .db import SYNCED_TABLES, Database, LOCAL_SETTING_SQL, is_local_setting, now_s
+from .db import KIND_SETTING, PERSONAL, Database, LOCAL_SETTING_SQL, is_local_setting, now_s
 
 CHANGES_DDL = ("CREATE TABLE IF NOT EXISTS _changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, "
                "pk TEXT NOT NULL, device TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')))")
@@ -188,6 +188,8 @@ class CloudSync:
         self.on_pulled: Optional[Callable[[int], None]] = None
         self.on_first_sync: Optional[Callable[[], None]] = None
         self._first = True
+        self._retired = False
+        self.url_taken: Optional[Callable[[str], Optional[str]]] = None   # name of the account using this URL
         if self.configured:
             self.status = "idle"
             db.ensure_id_block()  # devices connected before ids had ranges get theirs now
@@ -231,10 +233,31 @@ class CloudSync:
     def add_listener(self, fn: Callable[[], None]) -> None:
         self._listeners.append(fn)
 
+    # ---- one cloud database per account, of the same kind -----------------
+    def _check_owner(self, cl: Hrana) -> None:
+        """Refuse a cloud database that belongs to another account. Runs before anything is written to it."""
+        other = self.url_taken(cl.base) if self.url_taken else None
+        if other:
+            raise CloudError(_("The account “{0}” already uses this cloud database. Each account needs its own.", other))
+        have = {r[0] for r in cl.query("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "settings" not in have:
+            return
+        r = cl.query("SELECT value FROM settings WHERE key=?", [KIND_SETTING])
+        if r:
+            kind = r[0][0]
+        elif "_changes" in have and cl.query("SELECT 1 FROM _changes LIMIT 1"):
+            kind = PERSONAL     # written by a version that had no accounts
+        else:
+            return              # prepared but never used
+        if kind != self.db.kind:
+            raise CloudError(_("This cloud database belongs to a business account. Use another one here.")
+                             if kind != PERSONAL else
+                             _("This cloud database belongs to a personal account. Use another one here."))
+
     # ---- cloud schema -----------------------------------------------------
     def _remote_ddl(self) -> list[tuple[str, list]]:
         out = []
-        for t in SYNCED_TABLES:
+        for t in self.db.synced_tables:
             sql = self.db.scalar("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (t,))
             sql = re.sub(r"^CREATE TABLE\s+(IF NOT EXISTS\s+)?", "CREATE TABLE IF NOT EXISTS ", sql)
             sql = re.sub(r"\s+REFERENCES\s+\w+\s*\(\s*\w+\s*\)", "", sql)
@@ -247,9 +270,9 @@ class CloudSync:
             return
         cl.run(self._remote_ddl())
         # Add columns that newer app versions introduced.
-        have = cl.run([(f"SELECT name FROM pragma_table_info('{t}')", []) for t in SYNCED_TABLES])
+        have = cl.run([(f"SELECT name FROM pragma_table_info('{t}')", []) for t in self.db.synced_tables])
         alters = []
-        for t, rows in zip(SYNCED_TABLES, have):
+        for t, rows in zip(self.db.synced_tables, have):
             remote = {r[0] for r in rows}
             for info in self.db.q(f"PRAGMA table_info({t})"):
                 if info["name"] not in remote:
@@ -261,17 +284,17 @@ class CloudSync:
 
     # ---- connect / disconnect --------------------------------------------
     def local_has_data(self) -> bool:
-        return any(self.db.scalar(f"SELECT 1 FROM {t} LIMIT 1") for t in
-                   ("tasks", "schedule_plans", "work_sessions", "work_logs"))
+        return any(self.db.scalar(f"SELECT 1 FROM {t} LIMIT 1") for t in self.db.content_tables)
 
     def inspect(self, url: str, token: str) -> dict:
         """Test the credentials and tell whether the cloud already holds data."""
         cl = Hrana(url, token)
         with self._remote_lock:
             self._schema_ok = False
+            self._check_owner(cl)
             self._ensure_schema(cl)
-            n = cl.query("SELECT (SELECT count(*) FROM tasks) + (SELECT count(*) FROM schedule_plans) "
-                         "+ (SELECT count(*) FROM work_logs) + (SELECT count(*) FROM _changes)")[0][0]
+            n = cl.query("SELECT (SELECT count(*) FROM _changes) + " +
+                         " + ".join(f"(SELECT count(*) FROM {t})" for t in self.db.content_tables))[0][0]
         return {"remote_has_data": bool(n), "local_has_data": self.local_has_data()}
 
     def connect(self, url: str, token: str, mode: str) -> None:
@@ -288,13 +311,16 @@ class CloudSync:
             with self._remote_lock:
                 cl = self._client()
                 self._set_status("syncing")
+                self._check_owner(cl)
                 self._ensure_schema(cl)
                 if mode == "download":
                     self._full_download(cl)
                 else:
+                    self._number_series()
                     self._full_upload(cl)
-                    while self._push(cl):
-                        pass
+                while self._push(cl):
+                    pass
+                self._remember_tables()
                 db.set_setting("cloud_last_sync", now_s())
             self._set_status("ok")
         except Exception:
@@ -315,6 +341,8 @@ class CloudSync:
 
     # ---- background worker -----------------------------------------------
     def start(self) -> None:
+        if self._retired:
+            return
         if self._thread and self._thread.is_alive():
             self._wake.set()
             return
@@ -325,6 +353,23 @@ class CloudSync:
     def stop(self) -> None:
         self._stop.set()
         self._wake.set()
+
+    def retire(self, timeout: float = 60) -> bool:
+        """The account is being closed: stop for good and wait for a running sync to end. Returns False when it
+        is still busy (the database must then stay open)."""
+        self._retired = True
+        self.on_pulled = self.on_first_sync = None
+        self._listeners.clear()
+        self.stop()
+        t = self._thread
+        if t and t is not threading.current_thread():
+            t.join(timeout)
+            if t.is_alive():
+                return False
+        if not self._remote_lock.acquire(timeout=timeout):
+            return False
+        self._remote_lock.release()
+        return True
 
     def kick(self) -> None:
         """Sync soon (e.g. "Sync now")."""
@@ -344,6 +389,8 @@ class CloudSync:
                     backoff = min(backoff * 2, 300)
             elif not self.configured:
                 self._set_status("off") if self.status != "off" else None
+            if self._stop.is_set():
+                return  # stop() came during the sync: its wake-up was already used above
             self._wake.wait(timeout=PUSH_EVERY if self.status != "offline" else backoff)
 
     def sync_once(self) -> bool:
@@ -369,7 +416,7 @@ class CloudSync:
                 self._ensure_schema(cl)
                 while self._push(cl):
                     pass
-                pulled = self._pull(cl)
+                pulled = self._fetch_new_tables(cl) + self._pull(cl)
                 self.db.set_setting("cloud_last_sync", now_s())
             self._set_status("ok")
             if pulled and self.on_pulled:
@@ -396,7 +443,7 @@ class CloudSync:
         plan_days: list[str] = []
         with db._lock:
             for t, pk in keys:
-                if t not in SYNCED_TABLES:
+                if t not in self.db.synced_tables:
                     continue
                 if t in PLAN_TABLES:
                     day = _key(t, pk)[1][0]
@@ -481,7 +528,7 @@ class CloudSync:
             pending_days = {pkv[0] for t, pkv in pending if t in PLAN_TABLES and pkv}
             days = [k[1][0] for k, by in last.items()
                     if k[0] == PLAN_DAY and by != dev and k[1] and k[1][0] not in pending_days]
-            wanted = [k for k, by in last.items() if by != dev and k not in pending and k[0] in SYNCED_TABLES
+            wanted = [k for k, by in last.items() if by != dev and k not in pending and k[0] in self.db.synced_tables
                       and not (k[0] in PLAN_TABLES and k[1] and k[1][0] in days)]
             stmts = []
             for t, pkv in wanted:
@@ -519,6 +566,42 @@ class CloudSync:
             if len(changes) < PULL_PAGE:
                 return total
 
+    def _tables_now(self) -> dict[str, list[str]]:
+        return {t: self.db.cols(t) for t in self.db.synced_tables}
+
+    def _remember_tables(self) -> None:
+        self.db.set_setting("cloud_tables", json.dumps(self._tables_now()))
+
+    def _fetch_new_tables(self, cl: Hrana) -> int:
+        """After an app update added tables or columns: download them in full, once. The older version skipped
+        their changes while it moved `cloud_version` past them, so the change log alone would never bring them."""
+        db = self.db
+        now = self._tables_now()
+        try:
+            known = json.loads(db.get_setting("cloud_tables") or "null")
+        except ValueError:
+            known = None
+        if known == now:
+            return 0
+        fresh = [t for t, cols in now.items() if known is not None and set(cols) - set(known.get(t, []))]
+        total = 0
+        if fresh:
+            data = cl.run([(f"SELECT {', '.join(now[t])} FROM {t}", []) for t in fresh])
+
+            def write(c):
+                nonlocal total
+                waiting = {_key(r["tbl"], r["pk"]) for r in c.execute("SELECT DISTINCT tbl, pk FROM _sync_log")}
+                for t, rows in zip(fresh, data):
+                    at = [now[t].index(k) for k in db.pk_cols(t)]
+                    rows = [r for r in rows if (t, tuple(r[i] for i in at)) not in waiting
+                            and not (t == "settings" and is_local_setting(r[0]))]
+                    c.executemany(f"INSERT OR REPLACE INTO {t} ({', '.join(now[t])}) VALUES "
+                                  f"({', '.join('?' * len(now[t]))})", rows)
+                    total += len(rows)
+            self._apply(write)
+        self._remember_tables()
+        return total
+
     def _backup_before_reset(self) -> None:
         """Keep a copy of this device's data (and its unsent changes) before the cloud copy replaces it."""
         if self.db.path == ":memory:":
@@ -531,16 +614,16 @@ class CloudSync:
     def _full_download(self, cl: Hrana) -> None:
         db = self.db
         version = cl.query("SELECT coalesce(max(seq), 0) FROM _changes")[0][0]
-        cols = {t: db.cols(t) for t in SYNCED_TABLES}
-        data = cl.run([(f"SELECT {', '.join(cols[t])} FROM {t}", []) for t in SYNCED_TABLES])
+        cols = {t: db.cols(t) for t in self.db.synced_tables}
+        data = cl.run([(f"SELECT {', '.join(cols[t])} FROM {t}", []) for t in self.db.synced_tables])
 
         def write(c):
-            for t in reversed(SYNCED_TABLES):
+            for t in reversed(self.db.synced_tables):
                 if t == "settings":
                     c.execute("DELETE FROM settings WHERE NOT " + LOCAL_SETTING_SQL.format(k="key"))
                 else:
                     c.execute(f"DELETE FROM {t}")
-            for t, rows in zip(SYNCED_TABLES, data):
+            for t, rows in zip(self.db.synced_tables, data):
                 if t == "settings":
                     rows = [r for r in rows if not is_local_setting(r[0])]
                 c.executemany(f"INSERT OR REPLACE INTO {t} ({', '.join(cols[t])}) VALUES "
@@ -550,16 +633,23 @@ class CloudSync:
                       "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(version),))
 
         self._apply(write)
+        self._number_series()
+
+    def _number_series(self) -> None:
+        """Business accounts: documents issued on this device get numbers no other device gives."""
+        if self.db.business:
+            from .business.docs import ensure_series
+            ensure_series(self.db)
 
     def _full_upload(self, cl: Hrana) -> None:
         db = self.db
-        stmts = [(f"DELETE FROM {t}", []) for t in SYNCED_TABLES]
+        stmts = [(f"DELETE FROM {t}", []) for t in self.db.synced_tables]
         stmts.append(("INSERT INTO _changes (tbl, pk, device) VALUES ('*', '[]', ?)", [self.device]))
         cl.transaction(stmts)
         version = cl.query("SELECT coalesce(max(seq), 0) FROM _changes")[0][0]
         with db.tx() as c:
             c.execute("DELETE FROM _sync_log")
-            for t in SYNCED_TABLES:
+            for t in self.db.synced_tables:
                 pk = "json_array(" + ", ".join(db.pk_cols(t)) + ")"
                 where = " WHERE NOT " + LOCAL_SETTING_SQL.format(k="key") if t == "settings" else ""
                 c.execute(f"INSERT INTO _sync_log (tbl, pk) SELECT '{t}', {pk} FROM {t}{where}")

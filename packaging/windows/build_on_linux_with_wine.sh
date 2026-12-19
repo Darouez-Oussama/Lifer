@@ -36,7 +36,7 @@ except BaseException:
     traceback.print_exc(); print("EXIT CODE: 1")
 PY
 wpy() { log=$1; shift; $WINE 'C:\py\pythonw.exe' 'C:\run.py' "C:\\$log" "$@" </dev/null >/dev/null 2>&1; tail -3 "$C/$log"; }
-[ -d "$SP/flet" ] || { wpy ensurepip.log ensurepip --upgrade; wpy pip.log pip install --no-warn-script-location "flet[all]==1.1.4" certifi tzdata pyinstaller; }
+[ -d "$SP/flet" ] || { wpy ensurepip.log ensurepip --upgrade; wpy pip.log pip install --no-warn-script-location "flet[all]==1.1.4" certifi tzdata fpdf2==2.8.9 pyinstaller; }
 # the Flet window program, downloaded here (wine's own download of it breaks)
 mkdir -p "$SP/flet_desktop/app"
 [ -f "$SP/flet_desktop/app/flet-windows.zip" ] || \
@@ -60,7 +60,8 @@ import sys
 from flet_cli.cli import main
 P = r"$P"
 sys.argv = ["flet", "pack", P + r"\src\main.py", "--name", "Lifer", "--icon", P + r"\packaging\windows\Lifer.ico",
-            "--add-data", P + r"\src\assets;assets", "--distpath", P + r"\dist\windows",
+            "--add-data", P + r"\src\assets;assets",
+            "--add-data", P + r"\src\lifer\business\fonts;lifer\business\fonts", "--distpath", P + r"\dist\windows",
             "--product-name", "Lifer", "--product-version", "$VERSION", "--file-description", "Lifer - life planner",
             "-y", "--", "--workpath", r"C:\packwork", "--specpath", r"C:\packwork"]
 main()
