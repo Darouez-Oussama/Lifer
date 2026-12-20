@@ -17,6 +17,8 @@ desktop, `flet build apk` for Android. MIT licensed. Repo: github.com/Darouez-Ou
 ./build_linux.sh              # → dist/linux/Lifer
 .venv/bin/flet build apk      # → build/apk/lifer.apk (signing: docs/BUILDING.md)
 build_windows.bat             # on Windows → dist\windows\Lifer.exe
+.venv/bin/pip install -r server/requirements.txt   # the MCP server's dependency (mcp); tests/test_mcp.py needs it
+cd server && ../.venv/bin/python -m lifer_mcp      # MCP server (env: LIFER_PUBLIC_URL, LIFER_TZ, LIFER_PASSWORD_HASH)
 ```
 
 ## Layout
@@ -29,6 +31,8 @@ build_windows.bat             # on Windows → dist\windows\Lifer.exe
   `ledger`, `hr`, `work`, `pdf`, `arabic`, `demo`)
 - `src/lifer/ui/`: the `App` shell (`app.py`), shared widgets and dialogs, one module per screen in `views/`, business
   screens in `business/`
+- `server/lifer_mcp/`: the MCP server for claude.ai (OAuth, account hub + sync, tools over the domain layer, previews,
+  web pages); `server/deploy/`: Caddy, systemd, Docker. Outside `src/`, so never bundled in the apps. Guide: `docs/MCP.md`
 - `tests/`: pytest. `hrana_mock.py` stands in for Turso.
 - `.github/workflows/ci.yml`: tests + 3 builds on every push/PR; a `v*` tag also publishes a release
 
@@ -61,6 +65,9 @@ build_windows.bat             # on Windows → dist\windows\Lifer.exe
 
 ## Rules for changes
 
+- Texts in `server/` are English only and don't use `_()` (Claude reads them and answers in the user's language).
+  Tools call the domain functions, never re-implement a rule; anything that writes to the books, locks a schedule or
+  deletes takes `confirm` and previews through `dryrun.preview`. Cloud tokens never go through a tool.
 - Wrap every user-facing text in `_()` (`N_()` at import time, `E_()` for text stored in the DB) and add French and
   Arabic translations in `lang_fr.py` / `lang_ar.py`. `tests/test_i18n.py` enforces this.
 - The schedule and work-log locks are SQLite triggers (`db.LOCK_TRIGGERS`), and so are the business locks on issued
@@ -75,7 +82,8 @@ build_windows.bat             # on Windows → dist\windows\Lifer.exe
 - Never change `bundle_id = "app.lifer.lifer"` in `pyproject.toml`, and never commit keystores, `data/`, `dist/` or `*.db`.
 - If a change alters a user-visible rule (score weights, credit amounts, limits), update `docs/FEATURES.md` too. If
   it changes a flow, update the matching diagram in `docs/ARCHITECTURE.md`. Business changes also update
-  `docs/BUSINESS.md` (rules reference, journal table, data model).
+  `docs/BUSINESS.md` (rules reference, journal table, data model). New or changed MCP tools update `docs/MCP.md`
+  and, for a rule Claude must know, `server/lifer_mcp/instructions.md`.
 - GUI checks: run the app in a nested display (`Xephyr :5`, `DISPLAY=:5`), never on the user's live desktop.
 - `build_linux.sh` (`flet pack`) wipes `build/` and `dist/linux/`. Keep logs and scripts elsewhere.
 - Long `flet build` runs should be started detached (their own session), so they survive the session ending.
@@ -87,4 +95,5 @@ build_windows.bat             # on Windows → dist\windows\Lifer.exe
 - `docs/ARCHITECTURE.md`: code map and flowcharts (startup, day lifecycle, planner, storage and locks, sync, reminders)
 - `docs/BUSINESS.md`: business accounts in full (user guide, rules, journal, data model, locks, known limits)
 - `docs/BUILDING.md`: builds, Android signing, CI secrets, release steps
+- `docs/MCP.md`: the MCP server: setup, security, tools
 - `CONTRIBUTING.md`, `CHANGELOG.md`

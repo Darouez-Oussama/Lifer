@@ -19,6 +19,7 @@ people **changing** it.
   - [Staff, leave and payroll](#staff-leave-and-payroll)
   - [Tasks, points and rewards for employees](#tasks-points-and-rewards-for-employees)
   - [Several devices](#several-devices)
+  - [With Claude](#with-claude)
   - [Reminders](#reminders)
 - [Rules reference](#rules-reference)
 - **Changing it**
@@ -271,6 +272,21 @@ another account on the device uses, or that belongs to a personal account.
   **checks the books** and lists anything to look at under **To check in your books** on the dashboard: the same invoice
   paid twice on two devices, a record that arrived in a closed period, a document whose lines haven't all arrived yet,
   numbers out of date order. It warns and changes nothing.
+
+## With Claude
+
+The MCP server ([MCP.md](MCP.md)) gives Claude in claude.ai the same business tools, with the same rules and locks.
+The server is one more device, so it numbers documents in its own series.
+
+- **Preview, then confirm.** Every tool that writes to the books (issuing a document, a payment, an expense, a transfer,
+  an entry, a reversal, a stock adjustment, a payroll, closing a period) takes `confirm`. Without it, the tool runs on a
+  throwaway copy of the business and returns the number the document would get, every journal line and every stock
+  move. Claude shows you this and only confirms once you agree. Drafts, contacts, products and settings don't touch the
+  books, so they need no confirmation.
+- Amounts are given and shown as decimals in the business's currency (`"1250.500"`), quantities as decimals, rates as
+  percents. Claude never sees the whole-number scales.
+- Claude can't change anything issued either: it corrects with a credit note or a reversal, as you would.
+- PDFs come as a download link from your server, valid 15 minutes.
 
 ## Reminders
 

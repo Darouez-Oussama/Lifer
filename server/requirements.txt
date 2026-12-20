@@ -1,0 +1,7 @@
+# The Lifer MCP server (server/). It runs without a window, so it needs neither Flet nor its desktop client.
+# The app's own runtime needs (fpdf2 for PDFs, tzdata for time zones, certifi for HTTPS to Turso):
+certifi
+tzdata
+fpdf2==2.8.9
+# The official Model Context Protocol SDK (brings Starlette, uvicorn and pydantic)
+mcp==2.3.0

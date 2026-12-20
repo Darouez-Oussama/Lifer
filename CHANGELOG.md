@@ -20,12 +20,19 @@ a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lif
 - **Invoice and credit note numbers follow their dates:** issuing one dated before the last one is refused.
 - Documentation: [docs/BUSINESS.md](docs/BUSINESS.md), the complete guide to business accounts.
 - `--demo` also creates a sample business.
+- **Lifer for Claude (MCP server):** a new `server/` folder runs a remote MCP server, so Claude in claude.ai (chat or
+  Projects) can create personal or business accounts, read and analyse them, and change them with about 120 tools.
+  It keeps its own copy of each account and syncs with your Turso databases like another device. OAuth login with
+  your password; cloud tokens stay on the server's web pages; every action that books, locks or deletes is previewed
+  first and needs your confirmation. Free setup guide: [docs/MCP.md](docs/MCP.md).
 
 ### Dependencies
 
 - New: [fpdf2](https://github.com/py-pdf/fpdf2) 2.8.9 (LGPL-3.0), for the PDF documents. 2.9.0 needs Python 3.11,
   and Lifer supports 3.10.
 - `run.sh` reinstalls the requirements when `requirements.txt` changed.
+- The MCP server (not the app) needs [mcp](https://github.com/modelcontextprotocol/python-sdk) 2.3.0 (MIT), listed in
+  `server/requirements.txt`.
 
 ### Fixed
 

@@ -7,6 +7,7 @@ Start here. Each document covers one subject. Pick the reading order that fits w
 | [FEATURES.md](FEATURES.md) | Every feature and the rules behind it: planning, the daily plan, scoring, credits, sync, notifications, troubleshooting |
 | [BUSINESS.md](BUSINESS.md) | Business accounts in full: using every screen (documents, payments, stock, cash, accounting, payroll, employee rewards), the rules, the journal record by record, the data model and locks, sync and number series, known limits |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the code is organized and how its flows work, with flowcharts: startup, the life of a day, goal → daily plan, storage and locks, cloud sync, reminders, translations, tests, CI |
+| [MCP.md](MCP.md) | Using Lifer from claude.ai: the MCP server, its free setup (Oracle Cloud, DuckDNS, Caddy), connecting Claude, the tools, security |
 | [BUILDING.md](BUILDING.md) | Building the Linux, Windows and Android apps, Android signing, the CI pipeline, making a release, moving from Momentum |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Setting up, running the tests, adding translations, opening a pull request |
 | [../CHANGELOG.md](../CHANGELOG.md) | What changed in each version |
@@ -18,6 +19,7 @@ Start here. Each document covers one subject. Pick the reading order that fits w
 2. [FEATURES.md → The idea in one minute](FEATURES.md#the-idea-in-one-minute)
 3. The rest of [FEATURES.md](FEATURES.md) when you want the details, for example how the score is computed or how to set up sync
 4. Running a business? [BUSINESS.md](BUSINESS.md), first half
+5. Want Claude to plan with you? [MCP.md](MCP.md)
 
 **I want to change the code**
 1. [ARCHITECTURE.md](ARCHITECTURE.md): the overview, the code map and the flowcharts

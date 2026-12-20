@@ -26,6 +26,9 @@ sync to a free cloud database that you own.
   you choose. There are also levels, badges, habits and a weekly review.
 - **Yours, everywhere.** Local-first storage, daily backups, optional sync across devices through your own free
   [Turso](https://turso.tech) database, reminders, and calendar export.
+- **Works with Claude.** An optional server lets Claude (claude.ai, in a chat or a Project) read your accounts,
+  analyse them and plan with you: goals, schedules, invoices and the books. Nothing is locked or booked without your
+  OK. See [docs/MCP.md](docs/MCP.md).
 - **A business side too.** Add business accounts next to your personal one: invoices, expenses, stock, accounting and
   payroll, kept apart from your own planning.
 
@@ -88,6 +91,7 @@ releases are explained in [docs/BUILDING.md](docs/BUILDING.md).
 |---|---|
 | [docs/FEATURES.md](docs/FEATURES.md) | Every feature and the rules behind it |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code works, with flowcharts |
+| [docs/MCP.md](docs/MCP.md) | Using Lifer from claude.ai (the MCP server) |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building, signing, CI and releases |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Making a change |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |

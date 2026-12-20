@@ -25,3 +25,7 @@ logs/
 
 #keys
 android_keys/
+
+# the MCP server (server/): its default data folder and env files with the password hash
+data-server/
+*.env

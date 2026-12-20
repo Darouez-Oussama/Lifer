@@ -1,0 +1,10 @@
+# Caddy in front of the Lifer MCP server: automatic HTTPS (Let's Encrypt) for your host name.
+# Replace the host name with yours (a DuckDNS subdomain or a domain you own), then:
+#   sudo cp Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+lifer.example.duckdns.org {
+	encode gzip
+	reverse_proxy 127.0.0.1:8765 {
+		# MCP answers can stream (Server-Sent Events): pass every byte on at once
+		flush_interval -1
+	}
+}

@@ -1,0 +1,26 @@
+# systemd unit for the Lifer MCP server.
+#   sudo cp lifer-mcp.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now lifer-mcp
+#   journalctl -u lifer-mcp -f        (logs)
+[Unit]
+Description=Lifer MCP server (Lifer for Claude)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lifer
+Group=lifer
+WorkingDirectory=/opt/lifer/server
+EnvironmentFile=/etc/lifer-mcp.env
+ExecStart=/opt/lifer/.venv/bin/python -m lifer_mcp serve
+Restart=always
+RestartSec=5
+# hardening: the server only writes to its data folder
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/lifer
+
+[Install]
+WantedBy=multi-user.target
