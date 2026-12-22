@@ -131,24 +131,35 @@ you can try the apps from a pull request before merging.
    Without them (for example on pull requests from forks) the APK is built with a debug key: that still proves the
    app builds. A **tag** build refuses to release without them.
 
-2. **Merge protection** (Settings → Branches → *Add branch ruleset* for `main`): require the status checks
-   `test (3.10)`, `test (3.12)`, `build-linux`, `build-windows` and `build-android`. GitHub then blocks merging a pull
-   request until all of them pass.
+2. **Merge protection** (Settings → Rules → Rulesets → *New branch ruleset*). Target **both `main` and `dev`**
+   (*Add target → Include by pattern*, once for each). Tick *Restrict deletions*, *Block force pushes*,
+   *Require a pull request before merging* (0 approvals on a one-person project) and *Require status checks to pass*
+   with `test (3.10)`, `test (3.12)`, `build-linux`, `build-windows` and `build-android`. GitHub then blocks
+   merging a pull request until all of them pass. Do not add `release`: it only runs for tags.
+
+3. **Default branch:** set it to `dev` (Settings → General → *Default branch*), so new pull requests target `dev`
+   automatically.
 
 ### Making a release
 
-1. Set the new `version` in `pyproject.toml` and add an entry to [CHANGELOG.md](../CHANGELOG.md).
-2. Commit and push (or merge the pull request) and wait for CI to pass on `main`.
-3. Tag the commit and push the tag:
+Work happens on `dev` (see [CONTRIBUTING.md → Branches](../CONTRIBUTING.md#branches)). `main` only holds released code.
+
+1. On a `chore/release-X.Y.Z` branch from `dev`, set the new `version` in `pyproject.toml` and add an entry to
+   [CHANGELOG.md](../CHANGELOG.md). Merge it into `dev` through a pull request.
+2. Open a pull request **`dev` → `main`**, wait for CI to pass and merge it.
+3. Tag the merge on `main` and push the tag:
 
    ```bash
+   git switch main && git pull
    git tag v1.0.1
    git push origin v1.0.1
    ```
 
 The workflow builds everything again and checks that the tag is `v` + the pyproject version. Then it creates the
 GitHub Release with `Lifer-Android.zip`, `Lifer-Linux.zip` and `Lifer-Windows.zip`. If the tag and the version
-differ, nothing is released: delete the tag (`git push --delete origin v1.0.1`), fix the version and tag again.
+differ, nothing is released: wait until the run has finished, delete the tag (`git push --delete origin v1.0.1`
+and `git tag -d v1.0.1`), fix the version and tag again. **Never delete or move a tag while its run is still going:**
+the release job checks the tag out at the end and fails if it is gone.
 
 ## Moving from the old Momentum app
 

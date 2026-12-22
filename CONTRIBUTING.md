@@ -12,7 +12,9 @@ python3 -m venv .venv
 ./run.sh --demo        # the app with sample data, in data/demo/
 ```
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first: it shows where things live and how the main flows work.
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first: it shows where things live and how the main flows work. For
+business accounts (`src/lifer/business/`), read [docs/BUSINESS.md → Changing it](docs/BUSINESS.md#code-map): the journal,
+the lock triggers and how to add a table or a rule without breaking the books.
 
 ## Make the change
 
@@ -38,18 +40,43 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first: it shows where things l
 Then try the change in the app (`./run.sh --demo`). For layout changes, check a narrow window too (the phone layout)
 and Arabic (right to left).
 
+## Branches
+
+`dev` is the working branch: every change starts from `dev` and goes back into it through a pull request. `main`
+only receives release merges from `dev`. Nobody commits directly to `main` or `dev`.
+
+Name your branch with a prefix and a short lowercase-hyphenated name:
+
+| Prefix | For | Example |
+|---|---|---|
+| `ft/` | a new feature or an improvement | `ft/habit-reminders` |
+| `bf/` | a bug fix | `bf/demo-notifier` |
+| `ci/` | CI, build scripts, packaging | `ci/cache-flutter` |
+| `chore/` | docs, refactors, dependencies, version bumps | `chore/release-1.1.0` |
+
+```bash
+git switch dev && git pull
+git switch -c ft/short-name
+```
+
 ## Open a pull request
 
-Push a branch and open a pull request against `main`. CI runs the tests and builds the Linux, Windows and Android
+Push your branch and open a pull request **into `dev`**. CI runs the tests and builds the Linux, Windows and Android
 apps. All checks must pass before the pull request can be merged. Each run's apps can be downloaded from the run's
-*Artifacts* section, so you can try the change on a real device.
+*Artifacts* section, so you can try the change on a real device. Delete the branch after the merge.
 
 Never commit `data/`, `dist/`, `build/`, databases or signing keys. `.gitignore` already excludes them.
 
 ## Releasing (maintainers)
 
-1. Set the new `version` in `pyproject.toml` and add a section to [CHANGELOG.md](CHANGELOG.md).
-2. Merge to `main` and wait for CI to pass.
-3. `git tag vX.Y.Z && git push origin vX.Y.Z`. CI builds the three apps again and publishes the GitHub Release.
+1. On a `chore/release-X.Y.Z` branch from `dev`, set the new `version` in `pyproject.toml` and add a section to
+   [CHANGELOG.md](CHANGELOG.md). Merge it into `dev` through a pull request.
+2. Open a pull request **`dev` → `main`**, wait for CI and merge it.
+3. Tag `main` and push the tag. CI builds the three apps again and publishes the GitHub Release:
+
+   ```bash
+   git switch main && git pull
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
 
 Details and the one-time setup (signing secrets, branch protection) are in [docs/BUILDING.md](docs/BUILDING.md#ci-and-releases).

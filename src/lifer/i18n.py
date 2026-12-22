@@ -87,14 +87,21 @@ def E_(s: str, *args) -> str:
 
 _PH = re.compile(r"\{(\d+)(?::[^}]*)?\}")
 _patterns: dict[str, list] = {}
+# The texts with a value inside that are saved with E_(). Only these are recognized again by stored(): trying the whole
+# catalog would turn a reward the user named "On holiday" into a translation of "On {0}".
+STORED = ("Weekly review of {0}", "Habit “{0}”: weekly target reached", "grand task finished {0}d early",
+          "{0}d before deadline", "{0} faster than estimated", "“{0}” — {1}", "Outstanding day ({0}/100)",
+          "Solid day ({0}/100)", "Extra effort: {0} beyond the plan", "{0}-day streak 🔥", "Redeemed: {0}",
+          "{0} — not scored.")
 
 
 def _templates() -> list:
     if _lang not in _patterns:
         out = []
-        for k, v in _cat.items():
-            if "{" not in k:
-                continue
+        for k in STORED:
+            if k not in _cat:  # kept without its edges, like every text
+                k = _EDGE.match(k).group(2)
+            v = _cat.get(k, k)
             parts, pos = [], 0
             for m in _PH.finditer(k):
                 parts.append(re.escape(k[pos:m.start()]) + f"(?P<g{m.group(1)}_{len(parts)}>.+?)")

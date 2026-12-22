@@ -24,29 +24,24 @@ if "--notifier" in sys.argv:  # background reminders: no window, no Flet
 
 import flet as ft  # noqa: E402
 
-from lifer.db import Database  # noqa: E402
+from lifer.accounts import AccountBook  # noqa: E402
 from lifer.ui.app import App  # noqa: E402
-from lifer.ui.onboarding import maybe_onboard  # noqa: E402
-from lifer.ui.recap import maybe_recap  # noqa: E402
 
-_db = None
+_book = None
 
 
-def get_db() -> Database:
-    global _db
-    if _db is None:
-        _db = Database()
+def get_book() -> AccountBook:
+    global _book
+    if _book is None:
+        _book = AccountBook()
         if DEMO:
-            from lifer.demo import seed
-            seed(_db)
-    return _db
+            from lifer.demo import seed_accounts
+            seed_accounts(_book)
+    return _book
 
 
 def main(page: ft.Page):
-    app = App(page, get_db())
-    maybe_onboard(app)
-    if not maybe_recap(app):
-        app.first_badges()
+    App(page, get_book()).welcome()
 
 
 if __name__ == "__main__":

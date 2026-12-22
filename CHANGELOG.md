@@ -3,6 +3,35 @@
 All notable changes to Lifer. Versions follow `version` in `pyproject.toml`. Each release is published from
 a `v<version>` tag on the [Releases page](https://github.com/Darouez-Oussama/Lifer/releases).
 
+## Unreleased
+
+### Features
+
+- **Accounts:** as many personal and business accounts as you like, each with its own data, settings, backups, cloud
+  database and reminders.
+- **Business accounts:** quotes, invoices and credit notes with PDF export, purchase orders and supplier bills, expenses,
+  payments and advances, stock with average cost, cash and bank accounts, accounting reports with period closing and CSV
+  export, employees, leave and payroll. One currency per business, with your own taxes and payroll rules.
+- **Employee tasks and rewards:** tasks earn points, and points buy leave days, salary bonuses or any reward you define.
+- **Credit notes and refunds can change only the price:** a switch per stocked line says whether goods come back or go back.
+- **Working week:** payroll and leave count the days your business works (Monday to Friday, Sunday to Thursday, Monday
+  to Saturday or any days).
+- **Per-document taxes** such as a stamp duty, charged once per invoice. The tax report has one row per tax.
+- **Invoice and credit note numbers follow their dates:** issuing one dated before the last one is refused.
+- Documentation: [docs/BUSINESS.md](docs/BUSINESS.md), the complete guide to business accounts.
+- `--demo` also creates a sample business.
+
+### Dependencies
+
+- New: [fpdf2](https://github.com/py-pdf/fpdf2) 2.8.9 (LGPL-3.0), for the PDF documents. 2.9.0 needs Python 3.11,
+  and Lifer supports 3.10.
+- `run.sh` reinstalls the requirements when `requirements.txt` changed.
+
+### Fixed
+
+- A reward whose title looked like one of the app's own sentences could be shown translated.
+- Cloud sync: a device that was updated now also receives rows of tables and columns the older version did not know.
+
 ## 1.0.1 (unreleased)
 
 The first public release, under the new name **Lifer** (the app used to be called Momentum).
